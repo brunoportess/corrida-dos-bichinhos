@@ -1,0 +1,7 @@
+# Godot
+.godot/
+export/
+*.import
+# OS
+Thumbs.db
+.DS_Store
