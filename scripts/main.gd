@@ -134,7 +134,7 @@ func _ready() -> void:
     print("Track 2 check: ", check2)
     _setup_environment()
     _build_world()
-    camera.fov = 55.0
+    camera.fov = 52.0
     _build_racers()
     _build_items()
     ui_layer = CanvasLayer.new()
@@ -466,8 +466,8 @@ func _big_button(text: String) -> Button:
 
 func _track_button(text: String, tint: Color, id: int) -> Button:
     var b := _big_button(text)
-    b.custom_minimum_size = Vector2(340, 56)
-    b.add_theme_font_size_override("font_size", 24)
+    b.custom_minimum_size = Vector2(340, 48)
+    b.add_theme_font_size_override("font_size", 22)
     b.toggle_mode = true
     b.button_pressed = (selected_track == id)
     var sb := StyleBoxFlat.new()
@@ -496,7 +496,7 @@ func _centered_vbox(parent: Control, min_width: float) -> VBoxContainer:
     parent.add_child(cc)
     var vb := VBoxContainer.new()
     vb.custom_minimum_size = Vector2(min_width, 0)
-    vb.add_theme_constant_override("separation", 14)
+    vb.add_theme_constant_override("separation", 8)
     vb.alignment = BoxContainer.ALIGNMENT_CENTER
     cc.add_child(vb)
     return vb
@@ -563,14 +563,20 @@ func _build_menu() -> void:
     dim.color = Color(0.05, 0.15, 0.3, 0.45)
     dim.set_anchors_preset(Control.PRESET_FULL_RECT)
     menu_panel.add_child(dim)
+    # BUG FIX (start button missing): the menu was ~920 px TALL, so
+    # on a 1280x720 window the CenterContainer overflowed top AND
+    # bottom and the two start buttons fell off-screen — Bruno
+    # could see the preview + note but no way to start. The menu
+    # is now ~660 px tall (smaller title/buttons, 210 px preview,
+    # 8 px gaps) so it fits 720p with room to spare.
     # 720 px wide: fits even an 800 px window with margin, and is
     # centred (not starting at the centre) at 1280x720 and larger.
     var vb := _centered_vbox(menu_panel, 720)
-    var title := _big_label("🏁 Corrida dos Bichinhos", 48, Color(1, 0.85, 0.2))
+    var title := _big_label("🏁 Corrida dos Bichinhos", 40, Color(1, 0.85, 0.2))
     title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     vb.add_child(title)
-    var sub := _big_label("Escolha o seu bichinho:", 28, Color(1, 1, 1))
+    var sub := _big_label("Escolha o seu bichinho:", 24, Color(1, 1, 1))
     sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     vb.add_child(sub)
     var row := HBoxContainer.new()
@@ -580,8 +586,8 @@ func _build_menu() -> void:
     for animal in SELECTABLE:
         var info: Dictionary = KartFactoryScript.ANIMALS[animal]
         var b := _big_button(str(info["emblem"]) + " " + str(info["name"]))
-        b.custom_minimum_size = Vector2(220, 64)
-        b.add_theme_font_size_override("font_size", 26)
+        b.custom_minimum_size = Vector2(220, 56)
+        b.add_theme_font_size_override("font_size", 24)
         b.toggle_mode = true
         b.button_pressed = (animal == selected_animal)
         # POLISH: each button is tinted with its driver's kart colour
@@ -605,7 +611,7 @@ func _build_menu() -> void:
     # Track choice: track 1 (Vila) is the default; track 2 (Jardim)
     # is the Road Generator test track. Switching rebuilds the world
     # behind the menu, so the child sees the new track right away.
-    var track_sub := _big_label("Pista:", 28, Color(1, 1, 1))
+    var track_sub := _big_label("Pista:", 22, Color(1, 1, 1))
     track_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     vb.add_child(track_sub)
     var track_row := HBoxContainer.new()
@@ -628,11 +634,11 @@ func _build_menu() -> void:
     # much bigger (560x300) with a closer camera and brighter lights,
     # so the driver fills the frame and the child picks by the face.
     var preview_box := SubViewportContainer.new()
-    preview_box.custom_minimum_size = Vector2(560, 300)
+    preview_box.custom_minimum_size = Vector2(560, 210)
     preview_box.stretch = true
     vb.add_child(preview_box)
     preview_viewport = SubViewport.new()
-    preview_viewport.size = Vector2i(560, 300)
+    preview_viewport.size = Vector2i(560, 210)
     preview_viewport.transparent_bg = true
     preview_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
     preview_viewport.own_world_3d = true
@@ -671,20 +677,24 @@ func _build_menu() -> void:
     pv_ground.material_override = KartFactoryScript.mat(Color(0.35, 0.6, 0.3), 1.0)
     preview_root.add_child(pv_ground)
     var pv_cam := Camera3D.new()
-    pv_cam.position = Vector3(2.0, 1.35, -2.5)
+    pv_cam.position = Vector3(2.4, 1.55, -3.1)
     pv_cam.fov = 38.0
     pv_cam.current = true
     preview_root.add_child(pv_cam)
     pv_cam.look_at(Vector3(0, 0.55, 0), Vector3.UP)
     _build_preview(selected_animal)
-    var note := _big_label("💛 Aviso aos pais: corrida calma, devagar e sem sustos.\nO modo assistir deixa a corrida rolar sozinha —\npeguem o manete ou o teclado quando quiserem guiar.", 22, Color(1, 1, 1))
+    var note := _big_label("💛 Aviso aos pais: corrida calma, devagar e sem sustos.\nO modo assistir deixa a corrida rolar sozinha —\npeguem o manete ou o teclado quando quiserem guiar.", 18, Color(1, 1, 1))
     note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     vb.add_child(note)
     var go := _big_button("▶ Começar a corrida")
+    go.custom_minimum_size = Vector2(320, 56)
+    go.add_theme_font_size_override("font_size", 26)
     go.pressed.connect(_start_countdown)
     vb.add_child(go)
     var watch := _big_button("👀 Só assistir")
+    watch.custom_minimum_size = Vector2(320, 56)
+    watch.add_theme_font_size_override("font_size", 26)
     watch.pressed.connect(_start_countdown)
     vb.add_child(watch)
 
@@ -1145,11 +1155,12 @@ func _update_camera(_delta: float) -> void:
     var p: Dictionary = _player()
     var node: Node3D = p["node"]
     var tan: Vector3 = track.tangent_at(p["dist"])
-    var look: Vector3 = track.point_at(p["dist"] + 22.0)
-    # HERO framing: behind the kart, high and diagonal, but closer
-    # than before — the dog and his kart read clearly, the track
-    # ahead, the chevrons and the balloon stay in frame.
-    var desired := node.position - tan * 9.5 + Vector3(0, 6.2, 0)
+    var look: Vector3 = track.point_at(p["dist"] + 20.0)
+    # HERO framing (redesign round, 2nd pass): back 8.2 cropped
+    # the kart at the bottom — back 9.2 / up 5.8 fits the whole
+    # longer kart + driver, still much closer than the old 9.5/6.2
+    # framing, so it reads as a car + a dog.
+    var desired := node.position - tan * 9.2 + Vector3(0, 5.8, 0)
     camera.position = camera.position.lerp(desired, 0.08)
     camera.look_at(look + Vector3(0, 1.0, 0), Vector3.UP)
     if sun:

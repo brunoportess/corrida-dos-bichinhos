@@ -28,6 +28,18 @@ procure por "Road Generator" e instale).
   (que balançam de leve nas curvas), Gatinha pelas orelhas triangulares
   e a cauda curva, Carneirinho pelo contorno ondulado da lã. Cada kart
   tem um emblema grande na traseira (pata, orelhas, nuvem de lã).
+- **Redesign de karts e bichinhos (esta rodada):** o kart agora é um
+  CARRO de verdade — carroceria retangular longa com capô inclinado,
+  grade escura, dois faróis redondos grandes, para-choques branco,
+  4 pneus pretos bem separados da carroceria com calota branca,
+  retrovisores, aerofólio com aletas e placa traseira branca com o
+  número em preto (separada do emblema, que ficou menor no aerofólio
+  para não esconder o piloto). Os bichinhos cresceram: cabeça maior,
+  orelhas enormes (cachorro: caídas até o queixo; gata: triangulares
+  com interior rosa; carneirinho: nuvem de lã com rostinho escuro no
+  meio) e rabos que sobem atrás do kart, então a silhueta de costas
+  já diz qual é o bichinho. A câmera chegou um pouco mais perto
+  (8,2 m atrás, depois 9,2 m para caber o kart inteiro).
 - **Circuito memorável:** largada na pracinha da vila (casinhas,
   fonte e canteiros), curva do pomar (macieiras, cerca e placas com
   setas grandes) e reta do balão (o balão aparece ao longe antes dela).
@@ -183,6 +195,11 @@ addons/road-generator/   # addon Road Generator (MIT, ver addons/road-generator/
 
 - Sons suaves (motor, estrelinha, torcida) — hoje o jogo é silencioso.
 - Capturas de referência desta rodada ficam em `shots/` (fora do git).
-- Modelos 3D externos mais detalhados para karts e bichinhos — é o
-  próximo foco: hoje nem sempre dá para identificar à primeira vista
-  que é um carro nem que o bichinho é cachorro, gato etc.
+- Modelos 3D externos mais detalhados para karts e bichinhos — o
+  redesign desta rodada resolveu a leitura com formas do Godot
+  (carro e bichinho reconhecíveis à primeira vista, ver capturas
+  em `shots/redesign_*`); modelos externos continuam sendo uma
+  opção futura, não uma necessidade.
+- Menu verificado em 1280x720: os botões "Começar a corrida" e
+  "Só assistir" cabem na tela (antes o menu tinha ~920 px de altura
+  e eles caíam para fora da janela).
