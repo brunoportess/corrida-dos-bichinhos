@@ -102,28 +102,7 @@ func check_no_overlap() -> Dictionary:
 # ---------------------------------------------------------------- meshes
 
 func _asphalt_texture() -> Texture2D:
-    # Smooth, low-frequency asphalt: noise averaged in 8x8 blocks
-    # (no per-pixel speckle, no sine streaks) so the ribbon does not
-    # shimmer / band when the camera moves. Two darker wear bands
-    # where the tyres run (texture x runs across the track).
-    var img := Image.create(256, 256, false, Image.FORMAT_RGB8)
-    var rng := RandomNumberGenerator.new()
-    rng.seed = 1234
-    var block: Array = []
-    for by in range(32):
-        var row: Array = []
-        for bx in range(32):
-            row.append(rng.randf_range(-0.02, 0.02))
-        block.append(row)
-    for y in range(256):
-        for x in range(256):
-            var v := 0.23 + float(block[y / 8][x / 8])
-            var across := float(x) / 256.0
-            if (across > 0.22 and across < 0.38) or (across > 0.62 and across < 0.78):
-                v -= 0.025  # tyre wear bands
-            img.set_pixel(x, y, Color(v, v, v + 0.01))
-    img.generate_mipmaps()
-    return ImageTexture.create_from_image(img)
+    return ToyMaterials.asphalt_texture()
 
 func _mat(color: Color, rough := 0.9, metallic := 0.0) -> StandardMaterial3D:
     var m := StandardMaterial3D.new()

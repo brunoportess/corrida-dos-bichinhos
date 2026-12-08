@@ -179,7 +179,7 @@ static func build_kart(animal: String, number: int) -> Node3D:
 	# Forward is -z (nose), rear is +z (spoiler). Kart is now LONG
 	# and LOW like a real go-kart / Mario Kart Standard Kart:
 	# nose z=-1.6, tail z=+1.6, body width 1.45, wheels OUTSIDE.
-	var body_mat := mat(kart_color, 0.32, 0.35)
+	var body_mat := ToyMaterials.paint(kart_color)
 	var dark := mat(Color(0.12, 0.12, 0.14), 0.7, 0.2)
 	var chrome := mat(Color(0.85, 0.87, 0.9), 0.25, 0.85)
 	var white_mat := mat(Color(0.96, 0.96, 0.96), 0.4, 0.1)
@@ -198,6 +198,19 @@ static func build_kart(animal: String, number: int) -> Node3D:
 	# white centre stripe over tub + hood
 	_box(root, Vector3(0.30, 0.03, 1.90), Vector3(0, 0.80, 0.05), white_mat)
 	_box3(root, Vector3(0.30, 0.03, 0.95), Vector3(0, 0.82, -1.05), white_mat, Vector3(-0.30, 0, 0))
+	# --- glossy rounded shell: a big smooth sphere flattened over
+	# the tub, same paint — this is what makes the body read as a
+	# curvy toy car instead of a box. Clearcoat paint catches the
+	# sun as a bright stripe along the top. -------------------------
+	_sphere(root, 0.72, Vector3(0, 0.62, 0.15), body_mat, Vector3(1.0, 0.42, 1.65))
+	# chrome trim along both lower body edges — a bright line that
+	# defines the car's silhouette and separates body from chassis.
+	_box(root, Vector3(0.05, 0.06, 2.30), Vector3(-0.74, 0.44, 0.15), chrome)
+	_box(root, Vector3(0.05, 0.06, 2.30), Vector3(0.74, 0.44, 0.15), chrome)
+	# --- windshield: big blue-tinted glass panel in front of the
+	# driver, so the front reads as a car cabin, not a flat nose. ---
+	_box3(root, Vector3(1.10, 0.55, 0.06), Vector3(0, 0.95, -0.42), ToyMaterials.glass(), Vector3(-0.35, 0, 0))
+	_box(root, Vector3(1.14, 0.06, 0.08), Vector3(0, 1.22, -0.52), chrome)
 	# --- side skirts + side stripe (accent), so the side reads too -
 	_box(root, Vector3(0.10, 0.16, 2.10), Vector3(-0.78, 0.34, 0.1), mat(accent, 0.5, 0.1))
 	_box(root, Vector3(0.10, 0.16, 2.10), Vector3(0.78, 0.34, 0.1), mat(accent, 0.5, 0.1))
@@ -224,15 +237,27 @@ static func build_kart(animal: String, number: int) -> Node3D:
 	# kart read as a blob on orange balls. Now each tyre is a black
 	# cylinder with a white hub, and the fender is only a thin flat
 	# cap ABOVE the tyre, so the round black tyre stays visible. ----
-	var wheel_mat := mat(Color(0.08, 0.08, 0.09), 0.95, 0.0)
+	var wheel_mat := ToyMaterials.tyre()
 	var hub_mat := mat(Color(0.95, 0.95, 0.95), 0.4, 0.2)
+	var wheels: Array = []
 	for wx in [-0.88, 0.88]:
 		for wz in [-1.05, 1.05]:
-			_cyl(root, 0.42, 0.42, 0.30, Vector3(wx, 0.42, wz), wheel_mat, Vector3(0, 0, PI / 2))
-			_cyl(root, 0.22, 0.22, 0.32, Vector3(wx, 0.42, wz), hub_mat, Vector3(0, 0, PI / 2))
-			_cyl(root, 0.09, 0.09, 0.34, Vector3(wx, 0.42, wz), mat(accent, 0.4, 0.3), Vector3(0, 0, PI / 2))
+			# pivot node: main.gd spins pivot.rotation.x with distance
+			# so the wheels roll. The tyre/hub are children of the pivot.
+			var pivot := Node3D.new()
+			pivot.position = Vector3(wx, 0.42, wz)
+			root.add_child(pivot)
+			wheels.append(pivot)
+			_cyl(pivot, 0.42, 0.42, 0.30, Vector3.ZERO, wheel_mat, Vector3(0, 0, PI / 2))
+			# white-wall ring on the outer face + chrome hub dome
+			var side := 1.0 if wx > 0 else -1.0
+			_cyl(pivot, 0.30, 0.30, 0.32, Vector3.ZERO, mat(Color(0.96, 0.96, 0.94), 0.5, 0.0), Vector3(0, 0, PI / 2))
+			_cyl(pivot, 0.16, 0.16, 0.34, Vector3.ZERO, hub_mat, Vector3(0, 0, PI / 2))
+			_sphere(pivot, 0.09, Vector3(side * 0.18, 0, 0), ToyMaterials.chrome())
+			_cyl(pivot, 0.06, 0.06, 0.36, Vector3.ZERO, mat(accent, 0.4, 0.3), Vector3(0, 0, PI / 2))
 			# fender cap: thin, body colour, only over the top
 			_box(root, Vector3(0.34, 0.07, 0.95), Vector3(wx, 0.86, wz), body_mat)
+	root.set_meta("wheels", wheels)
 	# --- rear: spoiler with endplates, emblem, number plate --------
 	# Spoiler posts + wing + vertical endplates (a wing with fins
 	# reads as "race car" even as a silhouette).
@@ -275,9 +300,9 @@ static func _build_animal(driver: Node3D, animal: String, info: Dictionary, root
 	var fur: Color = info["fur"]
 	var belly: Color = info["belly"]
 	var accent: Color = info["accent"]
-	var fur_mat := mat(fur, 1.0, 0.0)
+	var fur_mat := ToyMaterials.plush(fur)
 	var belly_mat := mat(belly, 1.0, 0.0)
-	var black := mat(Color(0.08, 0.08, 0.08), 0.4, 0.0)
+	var black := ToyMaterials.glossy_eye()
 	# body + head: head is now MUCH bigger (0.38 vs 0.30) so the
 	# face + ears survive at race distance. The driver sits higher
 	# (head top ~y 1.5 in kart space) — the animal, not the kart,

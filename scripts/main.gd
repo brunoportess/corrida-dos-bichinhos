@@ -134,7 +134,7 @@ func _ready() -> void:
     print("Track 2 check: ", check2)
     _setup_environment()
     _build_world()
-    camera.fov = 52.0
+    camera.fov = 50.0
     _build_racers()
     _build_items()
     ui_layer = CanvasLayer.new()
@@ -161,30 +161,44 @@ func _setup_environment() -> void:
     # and the sun disc is smaller — on Forward+ (Windows) the sky
     # should read blue and warm, with the horizon a soft blue band
     # instead of a white wall.
-    sky_mat.sky_top_color = Color(0.38, 0.66, 1.0)
-    sky_mat.sky_horizon_color = Color(0.55, 0.76, 0.97)
-    sky_mat.ground_bottom_color = Color(0.4, 0.6, 0.38)
-    sky_mat.ground_horizon_color = Color(0.72, 0.84, 0.94)
+    sky_mat.sky_top_color = Color(0.2, 0.5, 1.0)
+    sky_mat.sky_horizon_color = Color(0.45, 0.72, 1.0)
+    sky_mat.ground_bottom_color = Color(0.32, 0.5, 0.3)
+    sky_mat.ground_horizon_color = Color(0.6, 0.76, 0.92)
     sky_mat.sun_angle_max = 20.0
     sky_mat.sun_curve = 0.12
     sky.sky_material = sky_mat
     env.sky = sky
     env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-    env.ambient_light_energy = 0.8
+    env.ambient_light_energy = 0.55
     env.tonemap_mode = Environment.TONE_MAPPER_ACES
-    env.tonemap_exposure = 1.0
+    env.tonemap_exposure = 1.05
+    env.adjustment_enabled = true
+    env.adjustment_saturation = 1.14
+    env.adjustment_contrast = 1.06
     env.glow_enabled = true
-    env.glow_intensity = 0.15
-    env.glow_strength = 0.9
+    env.glow_intensity = 0.28
+    env.glow_strength = 1.0
     env.ssr_enabled = false
-    env.ssao_enabled = false
+    # GRAPHICS ROUND: SSAO + SSIL were off — that is a big part of
+    # the flat "browser" look (no contact shading, no bounce light
+    # in the kart's nooks). On Forward+ they are cheap at this scale.
+    env.ssao_enabled = true
+    env.ssao_radius = 1.5
+    env.ssao_intensity = 1.1
+    env.ssao_power = 1.6
+    env.ssao_detail = 0.6
+    env.ssil_enabled = true
+    env.ssil_radius = 2.0
+    env.ssil_intensity = 0.7
     env.fog_enabled = true
-    env.fog_light_color = Color(0.82, 0.88, 0.97)
-    env.fog_density = 0.0004
+    env.fog_light_color = Color(0.7, 0.8, 0.97)
+    env.fog_density = 0.00025
     world_env.environment = env
-    sun.light_energy = 1.25
-    sun.light_color = Color(1.0, 0.95, 0.85)
+    sun.light_energy = 1.55
+    sun.light_color = Color(1.0, 0.94, 0.82)
     sun.shadow_enabled = true
+    sun.shadow_blur = 1.6
     sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
     sun.directional_shadow_max_distance = 260.0
     sun.rotation = Vector3(-0.7, -0.5, 0)  # low morning sun, long soft shadows
@@ -230,6 +244,11 @@ func _update_racer_node(r: Dictionary) -> void:
     var tan: Vector3 = track.tangent_at(r["dist"])
     node.position = c + lat * r["lateral"] + Vector3(0, 0.05, 0)
     node.rotation.y = atan2(-tan.x, -tan.z)
+    # Wheels roll with distance travelled (radius 0.42 m).
+    if node.has_meta("wheels"):
+        var ang := -float(r["dist"]) / 0.42
+        for w in node.get_meta("wheels"):
+            (w as Node3D).rotation.x = ang
     # Subtle life: the driver's ears lean gently into a turn and
     # settle back — slow, small, comfortable for watch-only viewers.
     if node.has_meta("ears"):
@@ -651,11 +670,13 @@ func _build_menu() -> void:
     pv_env_res.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
     pv_env_res.ambient_light_color = Color(1, 1, 1)
     pv_env_res.ambient_light_energy = 1.0
+    pv_env_res.glow_enabled = true
+    pv_env_res.glow_intensity = 0.3
     pv_env.environment = pv_env_res
     preview_root.add_child(pv_env)
     var pv_light := DirectionalLight3D.new()
     pv_light.rotation = Vector3(-0.7, -0.5, 0)
-    pv_light.light_energy = 1.7
+    pv_light.light_energy = 2.1
     preview_root.add_child(pv_light)
     var pv_fill := DirectionalLight3D.new()
     pv_fill.rotation = Vector3(-0.5, 2.2, 0)
@@ -1156,12 +1177,13 @@ func _update_camera(_delta: float) -> void:
     var node: Node3D = p["node"]
     var tan: Vector3 = track.tangent_at(p["dist"])
     var look: Vector3 = track.point_at(p["dist"] + 20.0)
-    # HERO framing (redesign round, 2nd pass): back 8.2 cropped
-    # the kart at the bottom — back 9.2 / up 5.8 fits the whole
-    # longer kart + driver, still much closer than the old 9.5/6.2
-    # framing, so it reads as a car + a dog.
-    var desired := node.position - tan * 9.2 + Vector3(0, 5.8, 0)
-    camera.position = camera.position.lerp(desired, 0.08)
+    # GRAPHICS ROUND: back 9.2 kept the kart small on screen —
+    # a big part of "same as the browser". Back 7.6 / up 4.6 with
+    # fov 50 fills the frame with the glossy kart + driver. Lerp
+    # 0.18 (was 0.08) so the camera settles in ~0.5 s at 60 fps
+    # instead of trailing the kart for seconds.
+    var desired := node.position - tan * 7.6 + Vector3(0, 4.6, 0)
+    camera.position = camera.position.lerp(desired, 0.18)
     camera.look_at(look + Vector3(0, 1.0, 0), Vector3.UP)
     if sun:
         sun.position = node.position + Vector3(40, 80, 20)

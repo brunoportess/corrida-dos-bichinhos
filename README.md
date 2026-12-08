@@ -174,6 +174,7 @@ scripts/main.gd          # estados do jogo, corrida, HUD, menus, pódio, câmera
 scripts/track.gd         # Pista 1 (retângulo arredondado, sem sobreposição) + asfalto
 scripts/track2.gd        # Pista 2 (Jardim): pontos de controle + malha via Road Generator
 scripts/kart_factory.gd  # karts e bichinhos (só formas do Godot, sem assets externos)
+scripts/toy_materials.gd # materiais "de brinquedo": pintura clearcoat, pelúcia, cromo, vidro, texturas de asfalto/grama
 scripts/world.gd         # grama, árvores, casinhas, pórtico, nuvens, balão (+ cenário da pista 2)
 scripts/minimap.gd       # minimapa
 addons/road-generator/   # addon Road Generator (MIT, ver addons/road-generator/LICENSE)
@@ -191,15 +192,40 @@ addons/road-generator/   # addon Road Generator (MIT, ver addons/road-generator/
   pista em `shots/` (fora do git). Pista 1 retestada depois das
   mudanças e continua igual.
 
+## Salto gráfico (estilo Patrulha Canina, sem copiar nada dela)
+
+O gráfico era igual ao do navegador porque tudo era cor chapada com
+rugosidade alta e sem resposta à luz. Esta rodada muda isso dentro
+do Godot (`scripts/toy_materials.gd`):
+
+- **Pintura acetinada com clearcoat** nos karts (brilho do sol na
+  carroceria), carroceria arredondada e brilhante, para-brisa de
+  vidro azul, friso cromado, rodas com aro branco e cubo cromado —
+  e as rodas **giram** com a distância percorrida.
+- **Pelúcia texturizada** nos bichinhos (ruído fino na pelagem) e
+  olhos brilhantes.
+- **Luz:** SSAO + SSIL ligados, sol mais forte (1.55) com sombra
+  suave, céu mais azul, saturação/contraste levemente maiores,
+  névoa mais fina. (SSAO/SSIL só existem no Forward+ do Windows —
+  no Linux de teste, que cai para OpenGL, eles não aparecem.)
+- **Texturas:** asfalto com granulado, rachaduras e faixas de
+  desgaste; grama com manchas e grama em tufos nas bordas.
+- **Cenário:** casinhas com chaminé, moldura de janela e floreira,
+  árvores em dois tons de verde, balão listrado, câmera mais
+  próxima (7.6/4.6, FOV 50) e que acompanha o kart mais rápido.
+- **Modelos externos avaliados e NÃO usados:** o download da Kenney
+  (Toy Car Kit / Car Kit, CC0) é bloqueado a partir desta máquina
+  (403 no endereço de download) e os carros são fechados, sem lugar
+  para o piloto; os animais da Quaternius são quadrúpedes, não
+  pilotos sentados, e vêm por Google Drive/itch.io. Nenhum asset
+  da Patrulha Canina ou do Mario foi usado — personagens originais.
+
 ## O que ainda pode melhorar
 
 - Sons suaves (motor, estrelinha, torcida) — hoje o jogo é silencioso.
 - Capturas de referência desta rodada ficam em `shots/` (fora do git).
-- Modelos 3D externos mais detalhados para karts e bichinhos — o
-  redesign desta rodada resolveu a leitura com formas do Godot
-  (carro e bichinho reconhecíveis à primeira vista, ver capturas
-  em `shots/redesign_*`); modelos externos continuam sendo uma
-  opção futura, não uma necessidade.
+- Modelos 3D externos mais detalhados para karts e bichinhos
+  continuam sendo uma opção futura, não uma necessidade.
 - Menu verificado em 1280x720: os botões "Começar a corrida" e
   "Só assistir" cabem na tela (antes o menu tinha ~920 px de altura
   e eles caíam para fora da janela).
