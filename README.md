@@ -10,6 +10,33 @@ modo assistir e manete.
 > estilo (kart detalhado, asfalto com textura, zebras vermelho/branco,
 > árvores e casinhas coloridas, céu azul).
 
+## Direção de arte — vila de brinquedos
+
+Os bichinhos organizaram a própria corrida numa vila de brinquedos:
+karts colecionáveis de pintura acetinada, pilotos macios como bonecos
+de pelúcia, circuito por casinhas e jardins. Tudo é procedural, feito
+com formas do Godot — **nenhum recurso da Asset Library é necessário**,
+não instale pacotes externos para esta versão.
+
+- **Foto principal:** o Cachorro no kart, visto pela câmera de corrida,
+  aproximando-se da primeira curva — dá para reconhecer o bichinho, ver
+  para onde a pista vai e avistar o balão ao longe.
+- **Pilotos reconhecíveis de costas:** Cachorro pelas orelhas caídas
+  (que balançam de leve nas curvas), Gatinha pelas orelhas triangulares
+  e a cauda curva, Carneirinho pelo contorno ondulado da lã. Cada kart
+  tem um emblema grande na traseira (pata, orelhas, nuvem de lã).
+- **Circuito memorável:** largada na pracinha da vila (casinhas,
+  fonte e canteiros), curva do pomar (macieiras, cerca e placas com
+  setas grandes) e reta do balão (o balão aparece ao longe antes dela).
+- **Luz e materiais:** luz suave de manhã, sombra de contato sob os
+  pneus, borracha fosca, pintura acetinada, lã macia e asfalto com
+  desgaste — texturas suaves para não cintilar com a câmera em movimento.
+- **Interface com a mesma identidade:** emblemas e cores dos pilotos
+  na seleção (com prévia do kart em três quartos, para escolher pelo
+  rosto) e no pódio; posição, volta e minimapa legíveis sem cobrir a
+  próxima curva; estrelas, caixas, bananas e poças reconhecíveis pelo
+  formato, não só pela cor.
+
 ## O que o jogo tem
 
 - **Ritmo calmo, baixo estímulo:** velocidade de cruzeiro baixa, aceleração
@@ -23,7 +50,7 @@ modo assistir e manete.
   de retângulo arredondado (raio de curva 40 m, pista de 14 m de largura).
   Verificado por cálculo: os trechos mais próximos que não são vizinhos
   estão a 79,5 m um do outro — a pista nunca se cruza.
-- **Câmera por trás e de cima:** kart pequeno no centro, com bastante
+- **Câmera por trás e de cima:** kart no centro, com bastante
   pista visível à frente, como nos jogos de corrida.
 - **8 corredores, 2 voltas,** caixas surpresa, estrelas para coletar,
   poças e bananas que só deixam o kart mais devagar (sem girar nem
@@ -100,5 +127,6 @@ scripts/minimap.gd       # minimapa
 ## O que ainda pode melhorar
 
 - Sons suaves (motor, estrelinha, torcida) — hoje o jogo é silencioso.
+- Capturas de referência desta rodada ficam em `shots/` (fora do git).
 - Modelos 3D externos mais detalhados para karts e bichinhos.
 - Mais pistas / escolha de pista na tela inicial.

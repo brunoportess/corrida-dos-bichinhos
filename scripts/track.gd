@@ -102,15 +102,27 @@ func check_no_overlap() -> Dictionary:
 # ---------------------------------------------------------------- meshes
 
 func _asphalt_texture() -> Texture2D:
+    # Smooth, low-frequency asphalt: noise averaged in 8x8 blocks
+    # (no per-pixel speckle, no sine streaks) so the ribbon does not
+    # shimmer / band when the camera moves. Two darker wear bands
+    # where the tyres run (texture x runs across the track).
     var img := Image.create(256, 256, false, Image.FORMAT_RGB8)
     var rng := RandomNumberGenerator.new()
     rng.seed = 1234
+    var block: Array = []
+    for by in range(32):
+        var row: Array = []
+        for bx in range(32):
+            row.append(rng.randf_range(-0.02, 0.02))
+        block.append(row)
     for y in range(256):
         for x in range(256):
-            var v := 0.20 + rng.randf_range(-0.03, 0.03)
-            # faint wear streaks along the driving direction
-            v += 0.02 * sin(float(x) * 0.35)
+            var v := 0.23 + float(block[y / 8][x / 8])
+            var across := float(x) / 256.0
+            if (across > 0.22 and across < 0.38) or (across > 0.62 and across < 0.78):
+                v -= 0.025  # tyre wear bands
             img.set_pixel(x, y, Color(v, v, v + 0.01))
+    img.generate_mipmaps()
     return ImageTexture.create_from_image(img)
 
 func _mat(color: Color, rough := 0.9, metallic := 0.0) -> StandardMaterial3D:
@@ -121,8 +133,9 @@ func _mat(color: Color, rough := 0.9, metallic := 0.0) -> StandardMaterial3D:
     return m
 
 func build(parent: Node3D) -> void:
-    var asphalt := _mat(Color(0.22, 0.22, 0.24), 0.95)
+    var asphalt := _mat(Color(0.24, 0.24, 0.26), 0.95)
     asphalt.albedo_texture = _asphalt_texture()
+    asphalt.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
     asphalt.uv1_scale = Vector3(1, 1, 1)
     # --- asphalt ribbon -------------------------------------------------
     var st := SurfaceTool.new()
@@ -132,8 +145,8 @@ func build(parent: Node3D) -> void:
         var d := cumulative[i]
         var c := samples[i]
         var lat := lateral_at(d)
-        var l := c - lat * WIDTH * 0.5
-        var r := c + lat * WIDTH * 0.5
+        var l := c - lat * WIDTH * 0.5 + Vector3(0, 0.03, 0)
+        var r := c + lat * WIDTH * 0.5 + Vector3(0, 0.03, 0)
         var u := d / 8.0
         st.set_uv(Vector2(0, u))
         st.add_vertex(l)
@@ -153,11 +166,11 @@ func build(parent: Node3D) -> void:
     ribbon.material_override = asphalt
     parent.add_child(ribbon)
     # --- red/white kerbs + yellow edge lines ---------------------------
-    var kerb_red := _mat(Color(0.85, 0.12, 0.15), 0.8)
-    var kerb_white := _mat(Color(0.95, 0.95, 0.95), 0.8)
+    var kerb_red := _mat(Color(0.78, 0.28, 0.28), 0.8)
+    var kerb_white := _mat(Color(0.93, 0.93, 0.9), 0.8)
     var yellow := _mat(Color(0.95, 0.8, 0.1), 0.85)
     var box := BoxMesh.new()
-    box.size = Vector3(1.6, 0.12, 3.0)
+    box.size = Vector3(1.1, 0.10, 2.6)
     var step := 6.0
     var d := 0.0
     var idx := 0
@@ -170,7 +183,7 @@ func build(parent: Node3D) -> void:
             var k := MeshInstance3D.new()
             k.mesh = box
             k.material_override = kerb_red if (idx % 2 == 0) else kerb_white
-            k.position = c + lat * side * (WIDTH * 0.5 + 0.9)
+            k.position = c + lat * side * (WIDTH * 0.5 + 0.55)
             k.rotation.y = yaw
             parent.add_child(k)
         # centre dashed line (white, short dashes)

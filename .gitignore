@@ -5,3 +5,5 @@ export/
 # OS
 Thumbs.db
 .DS_Store
+
+shots/

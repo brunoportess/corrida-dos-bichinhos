@@ -69,6 +69,9 @@ var podium_list: Label
 var pause_panel: Control
 var auto_button: Button
 var speed_lines: Label
+var preview_viewport: SubViewport
+var preview_root: Node3D
+var preview_kart: Node3D
 
 func _ready() -> void:
     randomize()
@@ -81,6 +84,7 @@ func _ready() -> void:
     add_child(world_root)
     track.build(world_root)
     WorldBuilderScript.build(world_root, track)
+    camera.fov = 55.0
     _build_racers()
     _build_items()
     ui_layer = CanvasLayer.new()
@@ -99,33 +103,35 @@ func _setup_environment() -> void:
     env.background_mode = Environment.BG_SKY
     var sky := Sky.new()
     var sky_mat := ProceduralSkyMaterial.new()
-    sky_mat.sky_top_color = Color(0.35, 0.65, 1.0)
-    sky_mat.sky_horizon_color = Color(0.75, 0.88, 1.0)
+    # Soft MORNING light: warm horizon, pale blue top — the village
+    # reads clearly without the old washed-out white haze.
+    sky_mat.sky_top_color = Color(0.45, 0.7, 1.0)
+    sky_mat.sky_horizon_color = Color(0.68, 0.83, 0.98)
     sky_mat.ground_bottom_color = Color(0.45, 0.65, 0.4)
-    sky_mat.ground_horizon_color = Color(0.8, 0.9, 0.85)
+    sky_mat.ground_horizon_color = Color(0.9, 0.92, 0.85)
     sky_mat.sun_angle_max = 30.0
     sky_mat.sun_curve = 0.08
     sky.sky_material = sky_mat
     env.sky = sky
     env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-    env.ambient_light_energy = 0.7
+    env.ambient_light_energy = 0.8
     env.tonemap_mode = Environment.TONE_MAPPER_ACES
-    env.tonemap_exposure = 1.05
+    env.tonemap_exposure = 1.0
     env.glow_enabled = true
-    env.glow_intensity = 0.25
+    env.glow_intensity = 0.15
     env.glow_strength = 0.9
     env.ssr_enabled = false
     env.ssao_enabled = false
     env.fog_enabled = true
-    env.fog_light_color = Color(0.8, 0.88, 1.0)
-    env.fog_density = 0.0012
+    env.fog_light_color = Color(0.9, 0.92, 0.95)
+    env.fog_density = 0.0006
     world_env.environment = env
-    sun.light_energy = 1.15
-    sun.light_color = Color(1.0, 0.96, 0.88)
+    sun.light_energy = 1.25
+    sun.light_color = Color(1.0, 0.95, 0.85)
     sun.shadow_enabled = true
     sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
     sun.directional_shadow_max_distance = 260.0
-    sun.rotation = Vector3(-0.9, -0.6, 0)
+    sun.rotation = Vector3(-0.7, -0.5, 0)  # low morning sun, long soft shadows
 
 # ---------------------------------------------------------------- racers
 
@@ -168,8 +174,17 @@ func _update_racer_node(r: Dictionary) -> void:
     var tan := track.tangent_at(r["dist"])
     node.position = c + lat * r["lateral"] + Vector3(0, 0.05, 0)
     node.rotation.y = atan2(-tan.x, -tan.z)
-    # gentle bob + wheel feel: tiny tilt when turning is skipped on purpose
-    # (calm, no flashing, no sudden motion for a 3-year-old).
+    # Subtle life: the driver's ears lean gently into a turn and
+    # settle back — slow, small, comfortable for watch-only viewers.
+    if node.has_meta("ears"):
+        var ears: Array = node.get_meta("ears")
+        var bases: Array = node.get_meta("ear_base")
+        var sway: float = clampf(float(r.get("steer_last", 0.0)), -1.0, 1.0) * 0.22
+        var bob: float = sin(race_time * 1.5 + float(r.get("wobble_phase", 0.0))) * 0.04
+        for ei in range(ears.size()):
+            var ear: Node3D = ears[ei]
+            var base: Vector3 = bases[ei]
+            ear.rotation = Vector3(base.x, base.y, base.z + sway + bob)
 
 func _total_progress(r: Dictionary) -> float:
     return (r["lap"] - 1) * track.total_length + fposmod(r["dist"], track.total_length)
@@ -249,6 +264,8 @@ func _build_items() -> void:
             q.position = Vector3(0, 0.9, -0.75)
             node.add_child(q)
         elif kind == "puddle":
+            # Wavy oval, not a plain circle: main disc + satellite
+            # discs + a pale ripple ring, so it reads as water.
             var mi := MeshInstance3D.new()
             var cyl := CylinderMesh.new()
             cyl.top_radius = 1.6
@@ -257,27 +274,81 @@ func _build_items() -> void:
             mi.mesh = cyl
             mi.material_override = puddle_mat
             mi.position = Vector3(0, 0.08, 0)
+            mi.scale = Vector3(1.25, 1, 0.9)
             node.add_child(mi)
+            for off in [Vector3(1.5, 0.08, 0.5), Vector3(-1.4, 0.08, -0.6), Vector3(0.6, 0.08, -1.1)]:
+                var sat := MeshInstance3D.new()
+                var sat_c := CylinderMesh.new()
+                sat_c.top_radius = 0.55
+                sat_c.bottom_radius = 0.55
+                sat_c.height = 0.08
+                sat.mesh = sat_c
+                sat.material_override = puddle_mat
+                sat.position = off
+                node.add_child(sat)
+            var ripple := MeshInstance3D.new()
+            var rip := TorusMesh.new()
+            rip.inner_radius = 0.9
+            rip.outer_radius = 1.15
+            rip.rings = 16
+            rip.ring_segments = 6
+            ripple.mesh = rip
+            ripple.material_override = KartFactoryScript.mat(Color(0.85, 0.95, 1), 0.3, 0.0)
+            ripple.position = Vector3(0, 0.14, 0)
+            ripple.rotation = Vector3(PI / 2, 0, 0)
+            node.add_child(ripple)
         elif kind == "banana":
+            # Crescent you can read by shape: thick curved body,
+            # brown stem at one end, dark tip at the other.
             var mi := MeshInstance3D.new()
             var tor := TorusMesh.new()
-            tor.inner_radius = 0.35
-            tor.outer_radius = 0.75
+            tor.inner_radius = 0.30
+            tor.outer_radius = 0.85
             tor.rings = 12
-            tor.ring_segments = 8
+            tor.ring_segments = 10
             mi.mesh = tor
             mi.material_override = banana_mat
-            mi.position = Vector3(0, 0.25, 0)
+            mi.position = Vector3(0, 0.3, 0)
             mi.rotation = Vector3(PI / 2, 0, 0.6)
             node.add_child(mi)
+            var stem := MeshInstance3D.new()
+            var stem_c := CylinderMesh.new()
+            stem_c.top_radius = 0.09
+            stem_c.bottom_radius = 0.09
+            stem_c.height = 0.35
+            stem.mesh = stem_c
+            stem.material_override = KartFactoryScript.mat(Color(0.4, 0.25, 0.1), 0.9)
+            stem.position = Vector3(0.55, 0.45, 0.35)
+            stem.rotation = Vector3(0, 0, 0.7)
+            node.add_child(stem)
+            var tip := MeshInstance3D.new()
+            var tip_s := SphereMesh.new()
+            tip_s.radius = 0.12
+            tip_s.height = 0.24
+            tip.mesh = tip_s
+            tip.material_override = KartFactoryScript.mat(Color(0.25, 0.15, 0.05), 0.9)
+            tip.position = Vector3(-0.55, 0.3, -0.35)
+            node.add_child(tip)
         elif kind == "turbo":
-            var mi := MeshInstance3D.new()
+            # Three white chevrons on a green pad — "go faster,
+            # this way" by shape, matching the curve signs.
+            var pad := MeshInstance3D.new()
             var b := BoxMesh.new()
             b.size = Vector3(5.0, 0.1, 2.4)
-            mi.mesh = b
-            mi.material_override = turbo_mat
-            mi.position = Vector3(0, 0.08, 0)
-            node.add_child(mi)
+            pad.mesh = b
+            pad.material_override = turbo_mat
+            pad.position = Vector3(0, 0.08, 0)
+            node.add_child(pad)
+            for ci in range(3):
+                for side in [-1.0, 1.0]:
+                    var chev := MeshInstance3D.new()
+                    var cb := BoxMesh.new()
+                    cb.size = Vector3(0.9, 0.06, 0.28)
+                    chev.mesh = cb
+                    chev.material_override = KartFactoryScript.mat(Color(1, 1, 1), 0.5)
+                    chev.position = Vector3(side * 0.45, 0.15, -1.4 + ci * 1.4)
+                    chev.rotation.y = side * 0.6
+                    node.add_child(chev)
         add_child(node)
         items.append({"node": node, "kind": kind, "dist": dist, "lateral": lat, "taken": false, "respawn": 0.0})
 
@@ -393,13 +464,61 @@ func _build_menu() -> void:
     vb.add_child(row)
     for animal in SELECTABLE:
         var info: Dictionary = KartFactoryScript.ANIMALS[animal]
-        var b := _big_button(str(info["name"]))
+        var b := _big_button(str(info["emblem"]) + " " + str(info["name"]))
         b.custom_minimum_size = Vector2(220, 64)
         b.add_theme_font_size_override("font_size", 26)
         b.toggle_mode = true
         b.button_pressed = (animal == selected_animal)
         b.pressed.connect(_on_select_animal.bind(animal))
         row.add_child(b)
+    # Character preview: the chosen kart in THREE-QUARTER view, so
+    # the child sees the animal's FACE and picks by looking, not
+    # by reading. Rendered live in its own little viewport.
+    var preview_box := SubViewportContainer.new()
+    preview_box.custom_minimum_size = Vector2(380, 230)
+    preview_box.stretch = true
+    vb.add_child(preview_box)
+    preview_viewport = SubViewport.new()
+    preview_viewport.size = Vector2i(380, 230)
+    preview_viewport.transparent_bg = true
+    preview_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+    preview_viewport.own_world_3d = true
+    preview_box.add_child(preview_viewport)
+    preview_root = Node3D.new()
+    preview_viewport.add_child(preview_root)
+    var pv_env := WorldEnvironment.new()
+    var pv_env_res := Environment.new()
+    pv_env_res.background_mode = Environment.BG_CLEAR_COLOR
+    pv_env_res.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+    pv_env_res.ambient_light_color = Color(1, 1, 1)
+    pv_env_res.ambient_light_energy = 1.0
+    pv_env.environment = pv_env_res
+    preview_root.add_child(pv_env)
+    var pv_light := DirectionalLight3D.new()
+    pv_light.rotation = Vector3(-0.7, -0.5, 0)
+    pv_light.light_energy = 1.2
+    preview_root.add_child(pv_light)
+    var pv_fill := DirectionalLight3D.new()
+    pv_fill.rotation = Vector3(-0.5, 2.2, 0)
+    pv_fill.light_energy = 0.6
+    pv_fill.shadow_enabled = false
+    preview_root.add_child(pv_fill)
+    var pv_ground := MeshInstance3D.new()
+    var pv_disc := CylinderMesh.new()
+    pv_disc.top_radius = 2.2
+    pv_disc.bottom_radius = 2.2
+    pv_disc.height = 0.08
+    pv_ground.mesh = pv_disc
+    pv_ground.position = Vector3(0, 0.0, 0)
+    pv_ground.material_override = KartFactoryScript.mat(Color(0.35, 0.6, 0.3), 1.0)
+    preview_root.add_child(pv_ground)
+    var pv_cam := Camera3D.new()
+    pv_cam.position = Vector3(2.9, 2.0, -3.6)
+    pv_cam.fov = 45.0
+    pv_cam.current = true
+    preview_root.add_child(pv_cam)
+    pv_cam.look_at(Vector3(0, 0.7, 0), Vector3.UP)
+    _build_preview(selected_animal)
     var note := _big_label("💛 Aviso aos pais: corrida calma, devagar e sem sustos.\nO modo assistir deixa a corrida rolar sozinha —\npeguem o manete ou o teclado quando quiserem guiar.", 22, Color(1, 1, 1))
     note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -485,8 +604,23 @@ func _show_menu() -> void:
     _place_racers_at_start()
     _update_camera(0.0)
 
+func _build_preview(animal: String) -> void:
+    if preview_root == null:
+        return
+    if preview_kart != null:
+        preview_kart.queue_free()
+        preview_kart = null
+    var number := 1
+    for i in range(RACER_DEFS.size()):
+        if RACER_DEFS[i][0] == animal:
+            number = RACER_DEFS[i][1]
+    preview_kart = KartFactoryScript.build_kart(animal, number)
+    preview_kart.rotation.y = 0.5
+    preview_root.add_child(preview_kart)
+
 func _on_select_animal(animal: String) -> void:
     selected_animal = animal
+    _build_preview(animal)
     # move the player kart to the chosen animal (first racer slot)
     for i in range(racers.size()):
         if racers[i]["animal"] == animal:
@@ -666,6 +800,7 @@ func _update_racers(delta: float) -> void:
             r["speed"] = minf(target, r["speed"] + ACCEL * delta)
         else:
             r["speed"] = maxf(target, r["speed"] - BRAKE * delta)
+        r["steer_last"] = steer
         r["lateral"] = clamp(r["lateral"] + steer * STEER_LATERAL * delta, -5.5, 5.5)
         r["dist"] += r["speed"] * delta
         if r["dist"] >= track.total_length:
@@ -763,7 +898,8 @@ func _show_podium() -> void:
         var r: Dictionary = order[i]
         var medal: String = medals[i] if i < 3 else str(i + 1) + "º"
         var you := "  ← VOCÊ!" if r == _player() else ""
-        lines += medal + "  " + str(r["name"]) + "  (kart " + "%02d" % r["number"] + ")" + you + "\n"
+        var emblem: String = str(KartFactoryScript.ANIMALS[r["animal"]]["emblem"])
+        lines += medal + "  " + emblem + " " + str(r["name"]) + "  (kart " + "%02d" % r["number"] + ")" + you + "\n"
     podium_list.text = lines
     podium_panel.visible = true
     if confetti:
@@ -776,10 +912,11 @@ func _update_camera(_delta: float) -> void:
     var p: Dictionary = _player()
     var node: Node3D = p["node"]
     var tan := track.tangent_at(p["dist"])
-    var look := track.point_at(p["dist"] + 10.0)
-    # Behind the kart, high and diagonal: kart small in the centre,
-    # lots of track visible ahead — like the browser version's final camera.
-    var desired := node.position - tan * 13.0 + Vector3(0, 9.5, 0)
+    var look := track.point_at(p["dist"] + 22.0)
+    # HERO framing: behind the kart, high and diagonal, but closer
+    # than before — the dog and his kart read clearly, the track
+    # ahead, the chevrons and the balloon stay in frame.
+    var desired := node.position - tan * 9.5 + Vector3(0, 6.2, 0)
     camera.position = camera.position.lerp(desired, 0.08)
     camera.look_at(look + Vector3(0, 1.0, 0), Vector3.UP)
     if sun:

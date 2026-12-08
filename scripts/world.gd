@@ -1,9 +1,19 @@
 class_name WorldBuilder
 extends RefCounted
 
-## Scenery: grass, trees, colourful houses, hills, clouds, a balloon,
-## start gantry and banners. All procedural — no external assets.
-## Calm palette, soft light; nothing flashes or spins fast.
+## Scenery: a TOY VILLAGE the animals built their own race in.
+## Three memorable sections, reusing the houses / trees / hills /
+## balloon the project already had:
+##   1. Village square — the start, with little houses, a fountain
+##      and flower beds around the start line.
+##   2. Orchard curve — the first (top-right) curve, with apple
+##      trees, a fence and big chevron arrow signs guiding the eye.
+##   3. Balloon straight — the right-hand straight; the big balloon
+##      hangs in the sky ahead of it, visible from the start straight.
+## Background scenery uses SOFTER, paler colours than the kart,
+## track and items, so the strongest contrast is always on what
+## the child has to look at. All procedural — no external assets,
+## no Asset Library packs.
 
 static func mat(color: Color, rough := 0.85, metallic := 0.0) -> StandardMaterial3D:
     var m := StandardMaterial3D.new()
@@ -20,22 +30,159 @@ static func _grass_texture() -> Texture2D:
         for x in range(256):
             var g := 0.55 + rng.randf_range(-0.05, 0.05) + 0.04 * sin(float(x + y) * 0.2)
             img.set_pixel(x, y, Color(0.32 * g / 0.55, g, 0.28 * g / 0.55))
+    img.generate_mipmaps()
     return ImageTexture.create_from_image(img)
+
+static func _house(parent: Node3D, pos: Vector3, wall: Color, roof: Color, yaw: float, sc := 1.0) -> void:
+    var h := Node3D.new()
+    h.position = pos
+    h.rotation.y = yaw
+    h.scale = Vector3.ONE * sc
+    var base := MeshInstance3D.new()
+    var bb := BoxMesh.new()
+    bb.size = Vector3(10, 6, 8)
+    base.mesh = bb
+    base.position = Vector3(0, 3, 0)
+    base.material_override = mat(wall, 0.85)
+    h.add_child(base)
+    var roof_mi := MeshInstance3D.new()
+    var prism := PrismMesh.new()
+    prism.size = Vector3(11, 3.5, 9)
+    roof_mi.mesh = prism
+    roof_mi.position = Vector3(0, 7.7, 0)
+    roof_mi.material_override = mat(roof, 0.85)
+    h.add_child(roof_mi)
+    for wx in [-2.5, 2.5]:
+        var win := MeshInstance3D.new()
+        var wb := BoxMesh.new()
+        wb.size = Vector3(1.8, 1.8, 0.1)
+        win.mesh = wb
+        win.position = Vector3(wx, 3.2, -4.05)
+        win.material_override = mat(Color(0.75, 0.88, 0.96), 0.4, 0.1)
+        h.add_child(win)
+    # little round door
+    var door := MeshInstance3D.new()
+    var dc := CylinderMesh.new()
+    dc.top_radius = 0.9
+    dc.bottom_radius = 0.9
+    dc.height = 0.1
+    door.mesh = dc
+    door.position = Vector3(0, 1.2, -4.05)
+    door.rotation = Vector3(PI / 2, 0, 0)
+    door.material_override = mat(Color(0.55, 0.35, 0.2), 0.8)
+    h.add_child(door)
+    parent.add_child(h)
+
+static func _tree(parent: Node3D, pos: Vector3, sc: float, leaf: Color, fruit := false) -> void:
+    var tree := Node3D.new()
+    tree.position = pos
+    tree.scale = Vector3.ONE * sc
+    var trunk := MeshInstance3D.new()
+    var tc := CylinderMesh.new()
+    tc.top_radius = 0.28
+    tc.bottom_radius = 0.4
+    tc.height = 2.2
+    trunk.mesh = tc
+    trunk.position = Vector3(0, 1.1, 0)
+    trunk.material_override = mat(Color(0.5, 0.32, 0.16), 0.95)
+    tree.add_child(trunk)
+    var leaf_mat := mat(leaf, 0.9)
+    for li in range(3):
+        var leaf_mi := MeshInstance3D.new()
+        var sp := SphereMesh.new()
+        sp.radius = 1.6 - li * 0.35
+        sp.height = 3.2 - li * 0.7
+        leaf_mi.mesh = sp
+        leaf_mi.position = Vector3(0, 2.6 + li * 1.1, 0)
+        leaf_mi.material_override = leaf_mat
+        tree.add_child(leaf_mi)
+    if fruit:
+        # red apples: small bright spheres on the canopy — the
+        # orchard reads by shape + dots even from far away.
+        var apple_mat := mat(Color(0.9, 0.25, 0.2), 0.6)
+        for a in range(6):
+            var ang := TAU * a / 6.0
+            var ap := MeshInstance3D.new()
+            var asp := SphereMesh.new()
+            asp.radius = 0.28
+            asp.height = 0.56
+            ap.mesh = asp
+            ap.position = Vector3(cos(ang) * 1.3, 2.8 + sin(ang * 2.0) * 0.5, sin(ang) * 1.3)
+            ap.material_override = apple_mat
+            tree.add_child(ap)
+    parent.add_child(tree)
+
+static func _flower_bed(parent: Node3D, pos: Vector3, cols: Array) -> void:
+    # low round bed: green mound + a ring of coloured flower dots
+    var mound := MeshInstance3D.new()
+    var ms := SphereMesh.new()
+    ms.radius = 1.6
+    ms.height = 1.0
+    mound.mesh = ms
+    mound.position = pos + Vector3(0, 0.2, 0)
+    mound.scale = Vector3(1, 0.35, 1)
+    mound.material_override = mat(Color(0.35, 0.6, 0.3), 1.0)
+    parent.add_child(mound)
+    for i in range(8):
+        var ang := TAU * i / 8.0
+        var fl := MeshInstance3D.new()
+        var fs := SphereMesh.new()
+        fs.radius = 0.22
+        fs.height = 0.44
+        fl.mesh = fs
+        fl.position = pos + Vector3(cos(ang) * 1.1, 0.55, sin(ang) * 1.1)
+        fl.material_override = mat(cols[i % cols.size()], 0.7)
+        parent.add_child(fl)
+
+static func _chevron_board(parent: Node3D, pos: Vector3, yaw: float) -> void:
+    # Big yellow board with a chevron made of two angled white bars —
+    # readable as "turn this way" by shape alone, no reading needed.
+    var board := Node3D.new()
+    board.position = pos
+    board.rotation.y = yaw
+    var back := MeshInstance3D.new()
+    var bb := BoxMesh.new()
+    bb.size = Vector3(4.6, 3.0, 0.15)
+    back.mesh = bb
+    back.position = Vector3(0, 2.6, 0)
+    back.material_override = mat(Color(0.95, 0.75, 0.15), 0.6)
+    board.add_child(back)
+    for side in [-1.0, 1.0]:
+        var bar := MeshInstance3D.new()
+        var bar_mesh := BoxMesh.new()
+        bar_mesh.size = Vector3(1.3, 0.35, 0.1)
+        bar.mesh = bar_mesh
+        bar.position = Vector3(side * 0.75, 2.6, -0.12)
+        bar.rotation.z = side * 0.7
+        bar.material_override = mat(Color(1, 1, 1), 0.5)
+        board.add_child(bar)
+    var pole := MeshInstance3D.new()
+    var pc := CylinderMesh.new()
+    pc.top_radius = 0.09
+    pc.bottom_radius = 0.09
+    pc.height = 1.4
+    pole.mesh = pc
+    pole.position = Vector3(0, 0.7, 0)
+    pole.material_override = mat(Color(0.6, 0.6, 0.6), 0.6)
+    board.add_child(pole)
+    parent.add_child(board)
 
 static func build(parent: Node3D, track: RaceTrack) -> void:
     var rng := RandomNumberGenerator.new()
     rng.seed = 20261208
-    # --- grass ground ----------------------------------------------------
+    # --- grass ground (deeper green than before, softer sky haze) -----
     var ground := MeshInstance3D.new()
     var plane := PlaneMesh.new()
     plane.size = Vector2(420, 320)
     ground.mesh = plane
-    var gm := mat(Color(0.45, 0.75, 0.35), 1.0)
+    var gm := mat(Color(0.42, 0.72, 0.33), 1.0)
     gm.albedo_texture = _grass_texture()
+    gm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
     ground.material_override = gm
     parent.add_child(ground)
-    # gentle hills far outside the track
-    var hill_mat := mat(Color(0.5, 0.78, 0.4), 1.0)
+    # gentle hills far outside the track — PALER than the grass,
+    # so the background recedes and the track stays the focus.
+    var hill_mat := mat(Color(0.62, 0.8, 0.55), 1.0)
     for h in [Vector3(-170, -4, -110), Vector3(180, -5, 90), Vector3(40, -6, -140), Vector3(-40, -6, 150), Vector3(190, -4, -80)]:
         var hill := MeshInstance3D.new()
         var s := SphereMesh.new()
@@ -48,77 +195,110 @@ static func build(parent: Node3D, track: RaceTrack) -> void:
         hill.scale = Vector3(1.6, 0.45, 1.0)
         hill.material_override = hill_mat
         parent.add_child(hill)
-    # --- trees: trunk + layered green canopy -----------------------------
-    var trunk_mat := mat(Color(0.5, 0.32, 0.16), 0.95)
-    var leaf_cols := [Color(0.25, 0.6, 0.25), Color(0.3, 0.68, 0.3), Color(0.2, 0.55, 0.3), Color(0.4, 0.7, 0.3)]
+    # --- scattered trees (soft greens) ---------------------------------
+    var leaf_cols := [Color(0.35, 0.65, 0.35), Color(0.4, 0.7, 0.4), Color(0.3, 0.6, 0.38), Color(0.48, 0.72, 0.4)]
     for i in range(70):
         var ang := rng.randf_range(0, TAU)
         var rad := rng.randf_range(0, 1)
-        # scatter in a ring around the track, keeping clear of the asphalt
         var x := cos(ang) * (60.0 + rad * 110.0)
         var z := sin(ang) * (40.0 + rad * 85.0)
         var p := Vector3(x, 0, z)
         if _near_track(p, track, 13.0):
             continue
-        var tree := Node3D.new()
-        tree.position = p
-        var sc := rng.randf_range(0.8, 1.6)
-        tree.scale = Vector3.ONE * sc
-        var trunk := MeshInstance3D.new()
-        var tc := CylinderMesh.new()
-        tc.top_radius = 0.28
-        tc.bottom_radius = 0.4
-        tc.height = 2.2
-        trunk.mesh = tc
-        trunk.position = Vector3(0, 1.1, 0)
-        trunk.material_override = trunk_mat
-        tree.add_child(trunk)
-        var leaf_mat := mat(leaf_cols[rng.randi_range(0, leaf_cols.size() - 1)], 0.9)
-        for li in range(3):
-            var leaf := MeshInstance3D.new()
-            var sp := SphereMesh.new()
-            sp.radius = 1.6 - li * 0.35
-            sp.height = 3.2 - li * 0.7
-            leaf.mesh = sp
-            leaf.position = Vector3(0, 2.6 + li * 1.1, 0)
-            leaf.material_override = leaf_mat
-            tree.add_child(leaf)
-        parent.add_child(tree)
-    # --- colourful houses outside the track ------------------------------
-    var house_cols := [Color(0.95, 0.6, 0.6), Color(0.6, 0.75, 0.95), Color(0.95, 0.85, 0.5), Color(0.7, 0.9, 0.7), Color(0.95, 0.7, 0.85)]
-    var roof_cols := [Color(0.85, 0.3, 0.25), Color(0.25, 0.4, 0.7), Color(0.9, 0.6, 0.2)]
-    var spots := [Vector3(-140, 0, -90), Vector3(150, 0, -70), Vector3(160, 0, 60), Vector3(-150, 0, 90), Vector3(0, 0, -105), Vector3(120, 0, 100), Vector3(-120, 0, -100)]
-    for i in range(spots.size()):
-        var h := Node3D.new()
-        h.position = spots[i]
-        h.rotation.y = rng.randf_range(0, TAU)
-        var base := MeshInstance3D.new()
-        var bb := BoxMesh.new()
-        bb.size = Vector3(10, 6, 8)
-        base.mesh = bb
-        base.position = Vector3(0, 3, 0)
-        base.material_override = mat(house_cols[i % house_cols.size()], 0.85)
-        h.add_child(base)
-        var roof := MeshInstance3D.new()
-        var prism := PrismMesh.new()
-        prism.size = Vector3(11, 3.5, 9)
-        roof.mesh = prism
-        roof.position = Vector3(0, 7.7, 0)
-        roof.material_override = mat(roof_cols[i % roof_cols.size()], 0.85)
-        h.add_child(roof)
-        # windows (soft blue, no glow)
-        for wx in [-2.5, 2.5]:
-            var win := MeshInstance3D.new()
-            var wb := BoxMesh.new()
-            wb.size = Vector3(1.8, 1.8, 0.1)
-            win.mesh = wb
-            win.position = Vector3(wx, 3.2, -4.05)
-            win.material_override = mat(Color(0.7, 0.85, 0.95), 0.4, 0.1)
-            h.add_child(win)
-        parent.add_child(h)
-    # --- start gantry ------------------------------------------------------
+        _tree(parent, p, rng.randf_range(0.8, 1.6), leaf_cols[rng.randi_range(0, leaf_cols.size() - 1)])
+    # --- SECTION 1: village square at the start ------------------------
+    # Start line is at track dist 0 = (-55, 0, -55), heading east.
+    # Houses + fountain + flower beds sit just north of the line,
+    # so the child sees "home" right at the start and can find it
+    # again every lap.
+    var pastel_walls := [Color(0.95, 0.75, 0.72), Color(0.75, 0.82, 0.95), Color(0.95, 0.88, 0.65), Color(0.82, 0.9, 0.78)]
+    var pastel_roofs := [Color(0.85, 0.45, 0.4), Color(0.45, 0.55, 0.75), Color(0.9, 0.65, 0.35)]
+    var sq_houses := [Vector3(-78, 0, -78), Vector3(-40, 0, -82), Vector3(-8, 0, -80), Vector3(150, 0, -70), Vector3(160, 0, 60), Vector3(-150, 0, 90), Vector3(120, 0, 100), Vector3(-120, 0, -100)]
+    for i in range(sq_houses.size()):
+        _house(parent, sq_houses[i], pastel_walls[i % pastel_walls.size()], pastel_roofs[i % pastel_roofs.size()], rng.randf_range(0, TAU), 0.9 if i < 3 else 1.0)
+    # fountain in the square, off the track to the north of the line
+    var fountain := Node3D.new()
+    fountain.position = Vector3(-55, 0, -72)
+    var basin := MeshInstance3D.new()
+    var bc := CylinderMesh.new()
+    bc.top_radius = 3.0
+    bc.bottom_radius = 3.2
+    bc.height = 0.8
+    basin.mesh = bc
+    basin.position = Vector3(0, 0.4, 0)
+    basin.material_override = mat(Color(0.85, 0.85, 0.88), 0.7)
+    fountain.add_child(basin)
+    var water := MeshInstance3D.new()
+    var wc := CylinderMesh.new()
+    wc.top_radius = 2.6
+    wc.bottom_radius = 2.6
+    wc.height = 0.15
+    water.mesh = wc
+    water.position = Vector3(0, 0.75, 0)
+    water.material_override = mat(Color(0.45, 0.7, 0.95), 0.25, 0.2)
+    fountain.add_child(water)
+    var spout := MeshInstance3D.new()
+    var sc := CylinderMesh.new()
+    sc.top_radius = 0.4
+    sc.bottom_radius = 0.5
+    sc.height = 1.6
+    spout.mesh = sc
+    spout.position = Vector3(0, 1.2, 0)
+    spout.material_override = mat(Color(0.85, 0.85, 0.88), 0.7)
+    fountain.add_child(spout)
+    parent.add_child(fountain)
+    var flower_cols := [Color(0.95, 0.4, 0.5), Color(1, 0.8, 0.25), Color(0.6, 0.5, 0.95), Color(0.95, 0.6, 0.8)]
+    for fb in [Vector3(-70, 0, -66), Vector3(-38, 0, -66), Vector3(70, 0, -66), Vector3(-95, 0, 70)]:
+        _flower_bed(parent, fb, flower_cols)
+    # lamp posts along the start straight
+    for lx in [-45.0, -15.0, 15.0, 45.0]:
+        var lamp := Node3D.new()
+        lamp.position = Vector3(lx, 0, -64)
+        var pole := MeshInstance3D.new()
+        var pc2 := CylinderMesh.new()
+        pc2.top_radius = 0.08
+        pc2.bottom_radius = 0.08
+        pc2.height = 3.4
+        pole.mesh = pc2
+        pole.position = Vector3(0, 1.7, 0)
+        pole.material_override = mat(Color(0.25, 0.25, 0.3), 0.5, 0.4)
+        lamp.add_child(pole)
+        var bulb := MeshInstance3D.new()
+        var bs := SphereMesh.new()
+        bs.radius = 0.3
+        bs.height = 0.6
+        bulb.mesh = bs
+        bulb.position = Vector3(0, 3.5, 0)
+        bulb.material_override = mat(Color(1, 0.95, 0.7), 0.4, 0.0)
+        lamp.add_child(bulb)
+        parent.add_child(lamp)
+    # --- SECTION 2: orchard curve (top-right arc) ----------------------
+    # Apple trees cluster outside the first curve, with a low fence
+    # along the kerb so the curve feels like a place, not a bend.
+    var orchard := [Vector3(78, 0, -68), Vector3(92, 0, -62), Vector3(104, 0, -48), Vector3(110, 0, -32), Vector3(88, 0, -72), Vector3(102, 0, -70)]
+    for op in orchard:
+        _tree(parent, op, rng.randf_range(0.9, 1.2), Color(0.35, 0.65, 0.3), true)
+    for fx in range(0, 8):
+        var fence := MeshInstance3D.new()
+        var fb2 := BoxMesh.new()
+        fb2.size = Vector3(0.15, 1.0, 4.0)
+        fence.mesh = fb2
+        fence.position = Vector3(72.0 + fx * 4.5, 0.5, -62.0 + fx * 3.0)
+        fence.rotation.y = 0.6
+        fence.material_override = mat(Color(0.7, 0.5, 0.3), 0.9)
+        parent.add_child(fence)
+    # --- chevron arrow signs BEFORE the first curve --------------------
+    # Top straight heads east; the curve starts at ~110 m. Three big
+    # boards on the outside of the bend, getting closer together,
+    # so the eye is pulled round the corner before the kart gets there.
+    for cd in [86.0, 98.0, 108.0]:
+        var c := track.point_at(cd)
+        var lat := track.lateral_at(cd)
+        var tan := track.tangent_at(cd)
+        # outside of the right-hand bend = the left (north) side
+        _chevron_board(parent, c - lat * 10.5 + Vector3(0, 0, 0), atan2(-tan.x, -tan.z))
+    # --- start gantry ----------------------------------------------------
     var c0 := track.point_at(0.0)
-    var lat0 := track.lateral_at(0.0)
     var tan0 := track.tangent_at(0.0)
     var yaw := atan2(-tan0.x, -tan0.z)
     var gantry := Node3D.new()
@@ -150,17 +330,16 @@ static func build(parent: Node3D, track: RaceTrack) -> void:
     title.outline_modulate = Color(0, 0, 0)
     title.position = Vector3(0, 7.2, -0.7)
     gantry.add_child(title)
-    # checkered flags on the gantry
     for side in [-1.0, 1.0]:
         var flag := MeshInstance3D.new()
-        var fb := BoxMesh.new()
-        fb.size = Vector3(1.2, 0.8, 0.05)
-        flag.mesh = fb
+        var fb3 := BoxMesh.new()
+        fb3.size = Vector3(1.2, 0.8, 0.05)
+        flag.mesh = fb3
         flag.position = Vector3(side * 8.5, 8.4, 0)
         flag.material_override = mat(Color(1, 1, 1), 0.7)
         gantry.add_child(flag)
     # --- banners along the track ------------------------------------------
-    var banner_cols := [Color(0.95, 0.4, 0.5), Color(0.4, 0.65, 0.95), Color(1, 0.8, 0.25), Color(0.45, 0.8, 0.5)]
+    var banner_cols := [Color(0.9, 0.55, 0.6), Color(0.55, 0.7, 0.95), Color(0.95, 0.8, 0.4), Color(0.6, 0.8, 0.6)]
     var bd := 40.0
     var bi := 0
     while bd < track.total_length:
@@ -169,11 +348,11 @@ static func build(parent: Node3D, track: RaceTrack) -> void:
         var tan := track.tangent_at(bd)
         for side in [-1.0, 1.0]:
             var pole := MeshInstance3D.new()
-            var pc := CylinderMesh.new()
-            pc.top_radius = 0.08
-            pc.bottom_radius = 0.08
-            pc.height = 4.5
-            pole.mesh = pc
+            var pc3 := CylinderMesh.new()
+            pc3.top_radius = 0.08
+            pc3.bottom_radius = 0.08
+            pc3.height = 4.5
+            pole.mesh = pc3
             pole.position = c + lat * side * 10.5 + Vector3(0, 2.25, 0)
             pole.material_override = mat(Color(0.9, 0.9, 0.9), 0.6)
             parent.add_child(pole)
@@ -187,7 +366,7 @@ static func build(parent: Node3D, track: RaceTrack) -> void:
             parent.add_child(ban)
         bd += 90.0
         bi += 1
-    # --- clouds (slow, soft) + hot-air balloon -----------------------------
+    # --- clouds (slow, soft) + hot-air balloon ----------------------------
     var cloud_mat := mat(Color(1, 1, 1), 1.0)
     for i in range(9):
         var cl := Node3D.new()
@@ -202,23 +381,48 @@ static func build(parent: Node3D, track: RaceTrack) -> void:
             puff.material_override = cloud_mat
             cl.add_child(puff)
         parent.add_child(cl)
+    # --- SECTION 3: balloon straight --------------------------------------
+    # The big balloon hangs EAST of the start straight, high in the
+    # sky ahead of the right-hand straight, so the child sees it
+    # long before the kart reaches that straight — a landmark to
+    # look forward to. A second, smaller balloon marks the far side.
     var balloon := Node3D.new()
-    balloon.position = Vector3(60, 42, -80)
+    balloon.position = Vector3(122, 30, -30)
     var env := MeshInstance3D.new()
     var es := SphereMesh.new()
-    es.radius = 5.0
-    es.height = 11.0
+    es.radius = 7.0
+    es.height = 15.0
     env.mesh = es
-    env.material_override = mat(Color(0.65, 0.45, 0.85), 0.7)
+    env.material_override = mat(Color(0.75, 0.5, 0.9), 0.7)
     balloon.add_child(env)
+    # balloon stripes: a pale band around the envelope
+    var band := MeshInstance3D.new()
+    var band_c := CylinderMesh.new()
+    band_c.top_radius = 5.2
+    band_c.bottom_radius = 5.2
+    band_c.height = 1.6
+    band.mesh = band_c
+    band.position = Vector3(0, 1.5, 0)
+    band.material_override = mat(Color(1, 0.85, 0.4), 0.7)
+    balloon.add_child(band)
     var basket := MeshInstance3D.new()
     var bk := BoxMesh.new()
     bk.size = Vector3(2.2, 1.8, 2.2)
     basket.mesh = bk
-    basket.position = Vector3(0, -7.5, 0)
+    basket.position = Vector3(0, -8.5, 0)
     basket.material_override = mat(Color(0.6, 0.4, 0.2), 0.9)
     balloon.add_child(basket)
     parent.add_child(balloon)
+    var balloon2 := Node3D.new()
+    balloon2.position = Vector3(-140, 48, 70)
+    var env2 := MeshInstance3D.new()
+    var es2 := SphereMesh.new()
+    es2.radius = 3.5
+    es2.height = 7.5
+    env2.mesh = es2
+    env2.material_override = mat(Color(0.95, 0.6, 0.55), 0.7)
+    balloon2.add_child(env2)
+    parent.add_child(balloon2)
 
 static func _near_track(p: Vector3, track: RaceTrack, margin: float) -> bool:
     # coarse check against centreline samples
