@@ -135,35 +135,62 @@ static func _flower_bed(parent: Node3D, pos: Vector3, cols: Array) -> void:
         parent.add_child(fl)
 
 static func _chevron_board(parent: Node3D, pos: Vector3, yaw: float) -> void:
-    # Big yellow board with a chevron made of two angled white bars —
-    # readable as "turn this way" by shape alone, no reading needed.
+    # Big yellow board with a DARK-NAVY chevron — readable as "turn
+    # this way" by shape alone, no reading needed.
+    # POLISH FIX: the old bars were white, thin (0.35) and placed on
+    # the board's FAR face (z = -0.12), so from the race camera the
+    # boards read as blank yellow rectangles. The chevron now sits on
+    # the FRONT face (local +z, which faces the approaching karts),
+    # is much bigger and thicker, and is dark navy on yellow — the
+    # highest-contrast pairing on the track.
     var board := Node3D.new()
     board.position = pos
     board.rotation.y = yaw
     var back := MeshInstance3D.new()
     var bb := BoxMesh.new()
-    bb.size = Vector3(4.6, 3.0, 0.15)
+    bb.size = Vector3(6.4, 3.8, 0.15)
     back.mesh = bb
-    back.position = Vector3(0, 2.6, 0)
-    back.material_override = mat(Color(0.95, 0.75, 0.15), 0.6)
+    back.position = Vector3(0, 3.0, 0)
+    back.material_override = mat(Color(0.98, 0.78, 0.1), 0.6)
     board.add_child(back)
-    for side in [-1.0, 1.0]:
-        var bar := MeshInstance3D.new()
-        var bar_mesh := BoxMesh.new()
-        bar_mesh.size = Vector3(1.3, 0.35, 0.1)
-        bar.mesh = bar_mesh
-        bar.position = Vector3(side * 0.75, 2.6, -0.12)
-        bar.rotation.z = side * 0.7
-        bar.material_override = mat(Color(1, 1, 1), 0.5)
-        board.add_child(bar)
+    # dark frame around the yellow board, so its edge reads at distance
+    for fy in [-1.75, 1.75]:
+        var frame := MeshInstance3D.new()
+        var fm := BoxMesh.new()
+        fm.size = Vector3(6.4, 0.3, 0.18)
+        frame.mesh = fm
+        frame.position = Vector3(0, 3.0 + fy, 0)
+        frame.material_override = mat(Color(0.1, 0.14, 0.32), 0.6)
+        board.add_child(frame)
+    for fx in [-3.05, 3.05]:
+        var frame := MeshInstance3D.new()
+        var fm := BoxMesh.new()
+        fm.size = Vector3(0.3, 3.8, 0.18)
+        frame.mesh = fm
+        frame.position = Vector3(fx, 3.0, 0)
+        frame.material_override = mat(Color(0.1, 0.14, 0.32), 0.6)
+        board.add_child(frame)
+    # TWO chevrons side by side, pointing the way round the bend:
+    # each is two thick dark bars meeting at a point, on the front face.
+    var chev_mat := mat(Color(0.08, 0.12, 0.3), 0.55)
+    for cx in [-1.45, 1.45]:
+        for side in [-1.0, 1.0]:
+            var bar := MeshInstance3D.new()
+            var bar_mesh := BoxMesh.new()
+            bar_mesh.size = Vector3(1.7, 0.55, 0.12)
+            bar.mesh = bar_mesh
+            bar.position = Vector3(cx + side * 0.62, 3.0, 0.14)
+            bar.rotation.z = side * 0.65
+            bar.material_override = chev_mat
+            board.add_child(bar)
     var pole := MeshInstance3D.new()
     var pc := CylinderMesh.new()
-    pc.top_radius = 0.09
-    pc.bottom_radius = 0.09
-    pc.height = 1.4
+    pc.top_radius = 0.12
+    pc.bottom_radius = 0.12
+    pc.height = 1.6
     pole.mesh = pc
-    pole.position = Vector3(0, 0.7, 0)
-    pole.material_override = mat(Color(0.6, 0.6, 0.6), 0.6)
+    pole.position = Vector3(0, 0.8, 0)
+    pole.material_override = mat(Color(0.45, 0.45, 0.48), 0.6)
     board.add_child(pole)
     parent.add_child(board)
 
@@ -367,7 +394,12 @@ static func build(parent: Node3D, track: RaceTrack) -> void:
         bd += 90.0
         bi += 1
     # --- clouds (slow, soft) + hot-air balloon ----------------------------
+    # Clouds get a touch of warm emission so they stay soft white
+    # instead of shading to pale green-grey under the morning sun.
     var cloud_mat := mat(Color(1, 1, 1), 1.0)
+    cloud_mat.emission_enabled = true
+    cloud_mat.emission = Color(0.85, 0.88, 0.95)
+    cloud_mat.emission_energy_multiplier = 0.25
     for i in range(9):
         var cl := Node3D.new()
         cl.position = Vector3(rng.randf_range(-180, 180), rng.randf_range(35, 55), rng.randf_range(-130, 130))
@@ -393,7 +425,9 @@ static func build(parent: Node3D, track: RaceTrack) -> void:
     es.radius = 7.0
     es.height = 15.0
     env.mesh = es
-    env.material_override = mat(Color(0.75, 0.5, 0.9), 0.7)
+    # Deeper purple so the balloon reads as a landmark, not a
+    # washed-out pale blob at distance.
+    env.material_override = mat(Color(0.55, 0.32, 0.85), 0.7)
     balloon.add_child(env)
     # balloon stripes: a pale band around the envelope
     var band := MeshInstance3D.new()

@@ -65,7 +65,7 @@ var countdown_label: Label
 var minimap: RaceMinimap
 var menu_panel: Control
 var podium_panel: Control
-var podium_list: Label
+var podium_rows: VBoxContainer
 var pause_panel: Control
 var auto_button: Button
 var speed_lines: Label
@@ -105,12 +105,18 @@ func _setup_environment() -> void:
     var sky_mat := ProceduralSkyMaterial.new()
     # Soft MORNING light: warm horizon, pale blue top — the village
     # reads clearly without the old washed-out white haze.
-    sky_mat.sky_top_color = Color(0.45, 0.7, 1.0)
-    sky_mat.sky_horizon_color = Color(0.68, 0.83, 0.98)
-    sky_mat.ground_bottom_color = Color(0.45, 0.65, 0.4)
-    sky_mat.ground_horizon_color = Color(0.9, 0.92, 0.85)
-    sky_mat.sun_angle_max = 30.0
-    sky_mat.sun_curve = 0.08
+    # POLISH: under the llvmpipe test renderer the horizon blew out
+    # to near-white. The horizon/ground colours are now a touch
+    # deeper and bluer (not brighter), the fog is thinner and bluer,
+    # and the sun disc is smaller — on Forward+ (Windows) the sky
+    # should read blue and warm, with the horizon a soft blue band
+    # instead of a white wall.
+    sky_mat.sky_top_color = Color(0.38, 0.66, 1.0)
+    sky_mat.sky_horizon_color = Color(0.55, 0.76, 0.97)
+    sky_mat.ground_bottom_color = Color(0.4, 0.6, 0.38)
+    sky_mat.ground_horizon_color = Color(0.72, 0.84, 0.94)
+    sky_mat.sun_angle_max = 20.0
+    sky_mat.sun_curve = 0.12
     sky.sky_material = sky_mat
     env.sky = sky
     env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
@@ -123,8 +129,8 @@ func _setup_environment() -> void:
     env.ssr_enabled = false
     env.ssao_enabled = false
     env.fog_enabled = true
-    env.fog_light_color = Color(0.9, 0.92, 0.95)
-    env.fog_density = 0.0006
+    env.fog_light_color = Color(0.82, 0.88, 0.97)
+    env.fog_density = 0.0004
     world_env.environment = env
     sun.light_energy = 1.25
     sun.light_color = Color(1.0, 0.95, 0.85)
@@ -216,11 +222,15 @@ func _make_star_mesh() -> Mesh:
 
 func _build_items() -> void:
     var star_mesh := _make_star_mesh()
-    var star_mat := KartFactoryScript.mat(Color(1, 0.85, 0.15), 0.35, 0.4, Color(0.9, 0.7, 0.1))
+    # POLISH: the star read as a pale white blob at race distance.
+    # Deeper gold + a dark-orange backing star behind it, so the
+    # 5-point silhouette has a visible outline by shape, not colour.
+    var star_mat := KartFactoryScript.mat(Color(1, 0.72, 0.05), 0.35, 0.4, Color(0.9, 0.6, 0.05))
+    var star_back_mat := KartFactoryScript.mat(Color(0.75, 0.35, 0.05), 0.5, 0.0)
     var box_mat := KartFactoryScript.mat(Color(0.95, 0.55, 0.1), 0.5, 0.1)
     var puddle_mat := KartFactoryScript.mat(Color(0.3, 0.6, 0.95), 0.25, 0.2)
     var banana_mat := KartFactoryScript.mat(Color(1, 0.9, 0.2), 0.5, 0.0)
-    var turbo_mat := KartFactoryScript.mat(Color(0.3, 0.95, 0.4), 0.3, 0.2, Color(0.2, 0.8, 0.3))
+    var turbo_mat := KartFactoryScript.mat(Color(0.12, 0.68, 0.22), 0.3, 0.2, Color(0.1, 0.6, 0.2))
     var placements := [
         ["star", 60.0, -3.0], ["star", 120.0, 3.5], ["star", 200.0, 0.0],
         ["star", 280.0, -4.0], ["star", 360.0, 4.0], ["star", 430.0, -2.0],
@@ -241,27 +251,42 @@ func _build_items() -> void:
         node.position = c + l * lat + Vector3(0, 0.1, 0)
         node.rotation.y = atan2(-track.tangent_at(dist).x, -track.tangent_at(dist).z)
         if kind == "star":
+            var back := MeshInstance3D.new()
+            back.mesh = star_mesh
+            back.material_override = star_back_mat
+            back.position = Vector3(0, 1.1, 0.18)
+            back.scale = Vector3(1.18, 1.18, 1.0)
+            node.add_child(back)
             var mi := MeshInstance3D.new()
             mi.mesh = star_mesh
             mi.material_override = star_mat
             mi.position = Vector3(0, 1.1, 0)
             node.add_child(mi)
         elif kind == "box":
+            # Bigger box, darker base band, bigger "?" — the surprise
+            # box should read as a chunky cube with a question mark.
+            var base := MeshInstance3D.new()
+            var bb := BoxMesh.new()
+            bb.size = Vector3(1.7, 0.35, 1.7)
+            base.mesh = bb
+            base.material_override = KartFactoryScript.mat(Color(0.55, 0.25, 0.0), 0.6, 0.0)
+            base.position = Vector3(0, 0.35, 0)
+            node.add_child(base)
             var mi := MeshInstance3D.new()
             var b := BoxMesh.new()
-            b.size = Vector3(1.4, 1.4, 1.4)
+            b.size = Vector3(1.65, 1.65, 1.65)
             mi.mesh = b
             mi.material_override = box_mat
-            mi.position = Vector3(0, 0.9, 0)
+            mi.position = Vector3(0, 1.1, 0)
             node.add_child(mi)
             var q := Label3D.new()
             q.text = "?"
-            q.font_size = 128
-            q.pixel_size = 0.008
+            q.font_size = 160
+            q.pixel_size = 0.01
             q.modulate = Color(1, 1, 1)
-            q.outline_size = 10
+            q.outline_size = 14
             q.outline_modulate = Color(0.6, 0.3, 0)
-            q.position = Vector3(0, 0.9, -0.75)
+            q.position = Vector3(0, 1.1, -0.88)
             node.add_child(q)
         elif kind == "puddle":
             # Wavy oval, not a plain circle: main disc + satellite
@@ -286,31 +311,47 @@ func _build_items() -> void:
                 sat.material_override = puddle_mat
                 sat.position = off
                 node.add_child(sat)
-            var ripple := MeshInstance3D.new()
-            var rip := TorusMesh.new()
-            rip.inner_radius = 0.9
-            rip.outer_radius = 1.15
-            rip.rings = 16
-            rip.ring_segments = 6
-            ripple.mesh = rip
-            ripple.material_override = KartFactoryScript.mat(Color(0.85, 0.95, 1), 0.3, 0.0)
-            ripple.position = Vector3(0, 0.14, 0)
-            ripple.rotation = Vector3(PI / 2, 0, 0)
-            node.add_child(ripple)
+            # Two ripple rings, thicker and brighter, so the puddle
+            # reads as water by shape even in pale light.
+            for rip_r in [1.05, 1.45]:
+                var ripple := MeshInstance3D.new()
+                var rip := TorusMesh.new()
+                rip.inner_radius = rip_r
+                rip.outer_radius = rip_r + 0.28
+                rip.rings = 16
+                rip.ring_segments = 6
+                ripple.mesh = rip
+                ripple.material_override = KartFactoryScript.mat(Color(0.95, 1.0, 1.0), 0.3, 0.0)
+                ripple.position = Vector3(0, 0.14, 0)
+                ripple.rotation = Vector3(PI / 2, 0, 0)
+                node.add_child(ripple)
         elif kind == "banana":
             # Crescent you can read by shape: thick curved body,
             # brown stem at one end, dark tip at the other.
+            # POLISH: ~30% bigger and thicker, with a second small
+            # banana beside it — one thin crescent vanished at speed.
             var mi := MeshInstance3D.new()
             var tor := TorusMesh.new()
-            tor.inner_radius = 0.30
-            tor.outer_radius = 0.85
+            tor.inner_radius = 0.28
+            tor.outer_radius = 1.05
             tor.rings = 12
             tor.ring_segments = 10
             mi.mesh = tor
             mi.material_override = banana_mat
-            mi.position = Vector3(0, 0.3, 0)
+            mi.position = Vector3(0, 0.35, 0)
             mi.rotation = Vector3(PI / 2, 0, 0.6)
             node.add_child(mi)
+            var mi2 := MeshInstance3D.new()
+            var tor2 := TorusMesh.new()
+            tor2.inner_radius = 0.22
+            tor2.outer_radius = 0.8
+            tor2.rings = 12
+            tor2.ring_segments = 10
+            mi2.mesh = tor2
+            mi2.material_override = banana_mat
+            mi2.position = Vector3(0.9, 0.3, 0.5)
+            mi2.rotation = Vector3(PI / 2, 0, 1.4)
+            node.add_child(mi2)
             var stem := MeshInstance3D.new()
             var stem_c := CylinderMesh.new()
             stem_c.top_radius = 0.09
@@ -339,14 +380,17 @@ func _build_items() -> void:
             pad.material_override = turbo_mat
             pad.position = Vector3(0, 0.08, 0)
             node.add_child(pad)
+            # Bigger, thicker white chevrons on a darker green pad
+            # with a white border, so "go faster, this way" reads
+            # at race distance.
             for ci in range(3):
                 for side in [-1.0, 1.0]:
                     var chev := MeshInstance3D.new()
                     var cb := BoxMesh.new()
-                    cb.size = Vector3(0.9, 0.06, 0.28)
+                    cb.size = Vector3(1.3, 0.08, 0.42)
                     chev.mesh = cb
                     chev.material_override = KartFactoryScript.mat(Color(1, 1, 1), 0.5)
-                    chev.position = Vector3(side * 0.45, 0.15, -1.4 + ci * 1.4)
+                    chev.position = Vector3(side * 0.6, 0.16, -1.4 + ci * 1.4)
                     chev.rotation.y = side * 0.6
                     node.add_child(chev)
         add_child(node)
@@ -469,17 +513,37 @@ func _build_menu() -> void:
         b.add_theme_font_size_override("font_size", 26)
         b.toggle_mode = true
         b.button_pressed = (animal == selected_animal)
+        # POLISH: each button is tinted with its driver's kart colour
+        # (darkened so the white text still reads), so the child can
+        # match button -> kart -> emblem without reading the name.
+        var kart_col: Color = info["kart"]
+        var sb := StyleBoxFlat.new()
+        sb.bg_color = Color(kart_col.r * 0.55, kart_col.g * 0.55, kart_col.b * 0.55, 0.95)
+        sb.corner_radius_top_left = 12
+        sb.corner_radius_top_right = 12
+        sb.corner_radius_bottom_left = 12
+        sb.corner_radius_bottom_right = 12
+        sb.border_color = Color(1, 1, 1, 0.8)
+        sb.set_border_width_all(3)
+        b.add_theme_stylebox_override("normal", sb)
+        var sb_pressed := sb.duplicate() as StyleBoxFlat
+        sb_pressed.bg_color = kart_col
+        b.add_theme_stylebox_override("pressed", sb_pressed)
         b.pressed.connect(_on_select_animal.bind(animal))
         row.add_child(b)
     # Character preview: the chosen kart in THREE-QUARTER view, so
     # the child sees the animal's FACE and picks by looking, not
     # by reading. Rendered live in its own little viewport.
+    # POLISH: the preview was small (380x230) and dark, and the kart
+    # filled only a third of it — the face was unreadable. Now it is
+    # much bigger (560x300) with a closer camera and brighter lights,
+    # so the driver fills the frame and the child picks by the face.
     var preview_box := SubViewportContainer.new()
-    preview_box.custom_minimum_size = Vector2(380, 230)
+    preview_box.custom_minimum_size = Vector2(560, 300)
     preview_box.stretch = true
     vb.add_child(preview_box)
     preview_viewport = SubViewport.new()
-    preview_viewport.size = Vector2i(380, 230)
+    preview_viewport.size = Vector2i(560, 300)
     preview_viewport.transparent_bg = true
     preview_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
     preview_viewport.own_world_3d = true
@@ -496,13 +560,18 @@ func _build_menu() -> void:
     preview_root.add_child(pv_env)
     var pv_light := DirectionalLight3D.new()
     pv_light.rotation = Vector3(-0.7, -0.5, 0)
-    pv_light.light_energy = 1.2
+    pv_light.light_energy = 1.7
     preview_root.add_child(pv_light)
     var pv_fill := DirectionalLight3D.new()
     pv_fill.rotation = Vector3(-0.5, 2.2, 0)
-    pv_fill.light_energy = 0.6
+    pv_fill.light_energy = 1.0
     pv_fill.shadow_enabled = false
     preview_root.add_child(pv_fill)
+    var pv_rim := DirectionalLight3D.new()
+    pv_rim.rotation = Vector3(-0.4, 0.6, 0)
+    pv_rim.light_energy = 0.7
+    pv_rim.shadow_enabled = false
+    preview_root.add_child(pv_rim)
     var pv_ground := MeshInstance3D.new()
     var pv_disc := CylinderMesh.new()
     pv_disc.top_radius = 2.2
@@ -513,11 +582,11 @@ func _build_menu() -> void:
     pv_ground.material_override = KartFactoryScript.mat(Color(0.35, 0.6, 0.3), 1.0)
     preview_root.add_child(pv_ground)
     var pv_cam := Camera3D.new()
-    pv_cam.position = Vector3(2.9, 2.0, -3.6)
-    pv_cam.fov = 45.0
+    pv_cam.position = Vector3(2.0, 1.35, -2.5)
+    pv_cam.fov = 38.0
     pv_cam.current = true
     preview_root.add_child(pv_cam)
-    pv_cam.look_at(Vector3(0, 0.7, 0), Vector3.UP)
+    pv_cam.look_at(Vector3(0, 0.55, 0), Vector3.UP)
     _build_preview(selected_animal)
     var note := _big_label("💛 Aviso aos pais: corrida calma, devagar e sem sustos.\nO modo assistir deixa a corrida rolar sozinha —\npeguem o manete ou o teclado quando quiserem guiar.", 22, Color(1, 1, 1))
     note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -544,31 +613,61 @@ func _build_podium() -> void:
     title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     vb.add_child(title)
-    podium_list = _big_label("", 30, Color(1, 1, 1))
-    podium_list.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    vb.add_child(podium_list)
+    # POLISH: the old podium was one plain text label — every place
+    # looked the same and the confetti never showed. Now each place
+    # is its own row: big medal, big driver emblem, name in the
+    # driver's kart colour, and a coloured panel (gold / silver /
+    # bronze for 1-3, dark for the rest), with a "VOCÊ" chip on the
+    # player's row. Rows are built in _show_podium().
+    podium_rows = VBoxContainer.new()
+    podium_rows.add_theme_constant_override("separation", 8)
+    podium_rows.alignment = BoxContainer.ALIGNMENT_CENTER
+    vb.add_child(podium_rows)
     var again := _big_button("🔄 Correr de novo")
     again.pressed.connect(_on_race_again)
     vb.add_child(again)
     var change := _big_button("🐾 Trocar bichinho")
     change.pressed.connect(_on_change_animal)
     vb.add_child(change)
+    # POLISH FIX: confetti is a 3D particle node — it was parented
+    # to the podium Control, where 3D particles never render, so
+    # the old podium had no confetti at all. It now lives in the
+    # 3D world, above the player's kart, and is gentle: fewer
+    # pieces, slow fall, pastel colours via a gradient.
     confetti = CPUParticles3D.new()
-    confetti.amount = 120
-    confetti.lifetime = 4.0
+    confetti.amount = 90
+    confetti.lifetime = 5.0
     confetti.one_shot = false
     confetti.explosiveness = 0.0
     confetti.direction = Vector3(0, -1, 0)
-    confetti.spread = 25.0
-    confetti.gravity = Vector3(0, -2.5, 0)
-    confetti.initial_velocity_min = 2.0
-    confetti.initial_velocity_max = 4.0
+    confetti.spread = 20.0
+    confetti.gravity = Vector3(0, -1.6, 0)
+    confetti.initial_velocity_min = 0.5
+    confetti.initial_velocity_max = 1.5
     confetti.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-    confetti.emission_box_extents = Vector3(14, 1, 14)
-    confetti.color = Color(1, 0.8, 0.2)
-    confetti.position = Vector3(0, 18, 0)
+    confetti.emission_box_extents = Vector3(10, 1, 10)
+    confetti.position = Vector3(0, 16, 0)
     confetti.emitting = false
-    podium_panel.add_child(confetti)
+    var ramp := Gradient.new()
+    ramp.set_color(0, Color(1, 0.85, 0.3))
+    ramp.add_point(0.5, Color(0.95, 0.55, 0.6))
+    ramp.add_point(1.0, Color(0.55, 0.75, 0.95))
+    confetti.color_ramp = ramp
+    # CPUParticles3D draws nothing without a mesh — the old
+    # confetti had none, so even after moving it into the 3D world
+    # it would still be invisible. (CPUParticles3D uses `mesh`, not
+    # GPUParticles3D's draw_pass_1.) Small bright quads now.
+    var confetti_mesh := BoxMesh.new()
+    confetti_mesh.size = Vector3(0.28, 0.02, 0.28)
+    # Unshaded white material so the colour ramp (gold/pink/blue)
+    # shows bright instead of the default grey shading, which read
+    # as dark specks against the sky.
+    var confetti_mat := StandardMaterial3D.new()
+    confetti_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+    confetti_mat.albedo_color = Color(1, 1, 1)
+    confetti_mesh.material = confetti_mat
+    confetti.mesh = confetti_mesh
+    add_child(confetti)
 
 func _build_pause() -> void:
     pause_panel = Control.new()
@@ -615,7 +714,10 @@ func _build_preview(animal: String) -> void:
         if RACER_DEFS[i][0] == animal:
             number = RACER_DEFS[i][1]
     preview_kart = KartFactoryScript.build_kart(animal, number)
-    preview_kart.rotation.y = 0.5
+    # Three-quarter FRONT view: the nose (and the driver's face)
+    # points toward the camera, turned just enough to show the
+    # kart's side too. (0.5 turned the face away from the camera.)
+    preview_kart.rotation.y = -0.55
     preview_root.add_child(preview_kart)
 
 func _on_select_animal(animal: String) -> void:
@@ -892,18 +994,60 @@ func _show_podium() -> void:
             return false
         return _total_progress(a) > _total_progress(b)
     )
-    var lines := ""
+    # Rebuild the podium rows (clear the old ones first).
+    for child in podium_rows.get_children():
+        child.queue_free()
     var medals := ["🥇", "🥈", "🥉"]
+    var place_cols := [
+        Color(0.85, 0.65, 0.15, 0.9), Color(0.65, 0.68, 0.72, 0.9),
+        Color(0.7, 0.45, 0.25, 0.9), Color(0.12, 0.16, 0.28, 0.85),
+    ]
     for i in range(order.size()):
         var r: Dictionary = order[i]
         var medal: String = medals[i] if i < 3 else str(i + 1) + "º"
-        var you := "  ← VOCÊ!" if r == _player() else ""
         var emblem: String = str(KartFactoryScript.ANIMALS[r["animal"]]["emblem"])
-        lines += medal + "  " + emblem + " " + str(r["name"]) + "  (kart " + "%02d" % r["number"] + ")" + you + "\n"
-    podium_list.text = lines
+        var kart_col: Color = r["color"]
+        # PanelContainer draws the coloured panel; the HBox inside
+        # holds medal / emblem / name / chip in a row.
+        var row := PanelContainer.new()
+        row.custom_minimum_size = Vector2(620, 52 if i < 3 else 44)
+        var bg := StyleBoxFlat.new()
+        bg.bg_color = place_cols[i] if i < 3 else place_cols[3]
+        bg.corner_radius_top_left = 10
+        bg.corner_radius_top_right = 10
+        bg.corner_radius_bottom_left = 10
+        bg.corner_radius_bottom_right = 10
+        if r == _player():
+            bg.border_color = Color(1, 0.85, 0.2)
+            bg.set_border_width_all(4)
+        row.add_theme_stylebox_override("panel", bg)
+        var inner := HBoxContainer.new()
+        inner.add_theme_constant_override("separation", 12)
+        inner.alignment = BoxContainer.ALIGNMENT_CENTER
+        row.add_child(inner)
+        var medal_l := _big_label(medal, 36 if i < 3 else 28, Color(1, 1, 1))
+        inner.add_child(medal_l)
+        var emblem_l := _big_label(emblem, 36 if i < 3 else 28, Color(1, 1, 1))
+        inner.add_child(emblem_l)
+        var name_l := _big_label(str(r["name"]) + "  (kart " + "%02d" % r["number"] + ")", 30 if i < 3 else 26, Color(1, 1, 1))
+        inner.add_child(name_l)
+        # A small kart-colour chip, so the row matches the kart
+        # the child just watched on the track.
+        var chip := ColorRect.new()
+        chip.color = kart_col
+        chip.custom_minimum_size = Vector2(26, 26)
+        inner.add_child(chip)
+        if r == _player():
+            var you_l := _big_label("← VOCÊ!", 26, Color(1, 0.85, 0.2))
+            inner.add_child(you_l)
+        podium_rows.add_child(row)
     podium_panel.visible = true
     if confetti:
-        confetti.position = Vector3(_player()["node"].position.x, 16, _player()["node"].position.z)
+        # 8 m above the kart, not 16: at 16 the pieces fell outside
+        # the podium camera's view in most finish framings (they
+        # only showed in one capture). At 8 they drift down around
+        # the karts the child is looking at.
+        confetti.position = Vector3(_player()["node"].position.x, 8, _player()["node"].position.z)
         confetti.emitting = true
 
 # ---------------------------------------------------------------- camera

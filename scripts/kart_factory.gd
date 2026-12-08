@@ -91,6 +91,11 @@ static func _number_label(parent: Node3D, text: String, pos: Vector3, size: floa
 	l.outline_modulate = Color(0, 0, 0)
 	l.position = pos
 	l.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	# Single-sided: a number only ever shows from the side it is
+	# meant to be read from. Otherwise the nose number shows
+	# MIRRORED from the race camera behind the kart (it faces the
+	# front, so from behind you see its back).
+	l.double_sided = false
 	parent.add_child(l)
 	return l
 
@@ -190,11 +195,22 @@ static func build_kart(animal: String, number: int) -> Node3D:
 			_cyl(root, 0.36, 0.36, 0.28, Vector3(wx, 0.36, wz), wheel_mat, Vector3(0, 0, PI / 2))
 			_cyl(root, 0.18, 0.18, 0.30, Vector3(wx, 0.36, wz), hub_mat, Vector3(0, 0, PI / 2))
 			_sphere(root, 0.42, Vector3(wx, 0.42, wz), body_mat, Vector3(0.9, 0.55, 1.05))
-	# big number on the nose + spoiler
+	# big number on the nose + spoiler. Verified with A/B test scenes
+	# in the exact camera poses (shots/label_race_plain.png vs
+	# label_race_pi.png, label_test2.png): a Label3D reads correctly
+	# from the side its front faces and mirrored from the other side.
+	# The NOSE is seen from the front (-z side, e.g. the selection
+	# preview), so it needs rotation.y = PI; the SPOILER is seen from
+	# the race camera behind the kart (+z side), so it stays unrotated.
 	var num := "%02d" % number
 	var nl := _number_label(root, num, Vector3(0, 0.62, -1.32), 0.006, Color(1, 1, 1))
-	nl.rotation.x = -0.35
-	_number_label(root, num, Vector3(0, 1.02, 1.26), 0.005, Color(1, 1, 1))
+	nl.rotation = Vector3(-0.35, PI, 0)
+	# Spoiler number moved down to (0, 0.70, 1.32): the old spot
+	# (0, 1.02, 1.26) sat exactly behind the large rear emblem, so
+	# the race camera never saw it — and the nose number showed
+	# mirrored above the driver's head instead. This spot is below
+	# the wing, above the bumper, facing the race camera.
+	_number_label(root, num, Vector3(0, 0.70, 1.32), 0.004, Color(1, 1, 1))
 	# --- driver: small, seated low, fully visible ----------------------
 	var driver := Node3D.new()
 	driver.name = "Driver"

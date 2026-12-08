@@ -32,10 +32,16 @@ não instale pacotes externos para esta versão.
   pneus, borracha fosca, pintura acetinada, lã macia e asfalto com
   desgaste — texturas suaves para não cintilar com a câmera em movimento.
 - **Interface com a mesma identidade:** emblemas e cores dos pilotos
-  na seleção (com prévia do kart em três quartos, para escolher pelo
-  rosto) e no pódio; posição, volta e minimapa legíveis sem cobrir a
-  próxima curva; estrelas, caixas, bananas e poças reconhecíveis pelo
-  formato, não só pela cor.
+  na seleção (com prévia grande e iluminada do kart em três quartos,
+  para escolher pelo rosto, e botões tingidos com a cor de cada kart)
+  e no pódio (linhas grandes por lugar, com medalha, emblema, nome e
+  um chip da cor do kart; confete suave em 3D sobre o kart do jogador);
+  posição, volta e minimapa legíveis sem cobrir a próxima curva;
+  estrelas, caixas, bananas e poças reconhecíveis pelo formato, não
+  só pela cor — estrela dourada com contorno, caixa maior com "?" grande,
+  banana em par, poça com dois anéis de onda, turbo com setas brancas
+  grandes. As placas de seta da curva do pomar são amarelas com setas
+  azul-marinho grandes na face voltada para quem se aproxima.
 
 ## O que o jogo tem
 
