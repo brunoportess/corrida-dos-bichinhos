@@ -51,6 +51,10 @@ var confetti: CPUParticles3D
 @onready var world_env: WorldEnvironment = $WorldEnvironment
 
 # HUD / menus (built in code so the scene file stays tiny)
+# ui_layer is a CanvasLayer so every menu panel is anchored to the
+# viewport itself (not to the 3D root): full-rect panels resize with
+# the window and CenterContainers truly centre their content.
+var ui_layer: CanvasLayer
 var hud: CanvasLayer
 var pos_label: Label
 var lap_label: Label
@@ -79,6 +83,10 @@ func _ready() -> void:
     WorldBuilderScript.build(world_root, track)
     _build_racers()
     _build_items()
+    ui_layer = CanvasLayer.new()
+    ui_layer.name = "UI"
+    ui_layer.layer = 2
+    add_child(ui_layer)
     _build_hud()
     _build_menu()
     _build_podium()
@@ -291,9 +299,26 @@ func _big_button(text: String) -> Button:
     b.add_theme_font_size_override("font_size", 30)
     return b
 
+func _centered_vbox(parent: Control, min_width: float) -> VBoxContainer:
+    # The old code used PRESET_CENTER on the VBox itself. That puts the
+    # VBox's TOP-LEFT corner at the centre of the screen, so all its
+    # content runs off the right/bottom edge (title cut off, buttons
+    # clipped) — exactly what Bruno's screenshots showed.
+    # A full-rect CenterContainer really centres its child instead.
+    var cc := CenterContainer.new()
+    cc.set_anchors_preset(Control.PRESET_FULL_RECT)
+    parent.add_child(cc)
+    var vb := VBoxContainer.new()
+    vb.custom_minimum_size = Vector2(min_width, 0)
+    vb.add_theme_constant_override("separation", 14)
+    vb.alignment = BoxContainer.ALIGNMENT_CENTER
+    cc.add_child(vb)
+    return vb
+
 func _build_hud() -> void:
     hud = CanvasLayer.new()
     hud.name = "HUD"
+    hud.layer = 1
     add_child(hud)
     pos_label = _big_label("1º", 64, Color(1, 0.85, 0.15))
     pos_label.position = Vector2(24, 16)
@@ -308,27 +333,37 @@ func _build_hud() -> void:
     mode_label.position = Vector2(24, 184)
     hud.add_child(mode_label)
     toast_label = _big_label("", 30, Color(1, 1, 1))
-    toast_label.position = Vector2(24, 640)
+    toast_label.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+    toast_label.position = Vector2(24, -80)
     hud.add_child(toast_label)
+    # Countdown: full-rect label, text centred both ways, so "3 / 2 / 1"
+    # is in the middle of the screen at any resolution (the old fixed
+    # position 560,240 was only centred at exactly 1280x720).
     countdown_label = _big_label("", 140, Color(1, 0.85, 0.2))
-    countdown_label.position = Vector2(560, 240)
+    countdown_label.set_anchors_preset(Control.PRESET_FULL_RECT)
+    countdown_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    countdown_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
     hud.add_child(countdown_label)
     speed_lines = _big_label("", 24, Color(1, 1, 1, 0.7))
-    speed_lines.position = Vector2(1050, 660)
+    speed_lines.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+    speed_lines.position = Vector2(-230, -150)
     hud.add_child(speed_lines)
     minimap = MinimapScript.new()
-    minimap.position = Vector2(1066, 16)
+    minimap.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+    minimap.position = Vector2(-206, 16)
     minimap.set_track(track.samples)
     hud.add_child(minimap)
     auto_button = _big_button("🎮 Guiar / 👀 Assistir")
     auto_button.custom_minimum_size = Vector2(300, 56)
-    auto_button.position = Vector2(950, 620)
+    auto_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+    auto_button.position = Vector2(-330, -76)
     auto_button.add_theme_font_size_override("font_size", 22)
     auto_button.pressed.connect(_on_toggle_auto)
     hud.add_child(auto_button)
     var pause_btn := _big_button("⏸ Pausa")
     pause_btn.custom_minimum_size = Vector2(150, 56)
-    pause_btn.position = Vector2(1066, 560)
+    pause_btn.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+    pause_btn.position = Vector2(-180, -150)
     pause_btn.add_theme_font_size_override("font_size", 22)
     pause_btn.pressed.connect(_on_pause)
     hud.add_child(pause_btn)
@@ -337,17 +372,17 @@ func _build_hud() -> void:
 func _build_menu() -> void:
     menu_panel = Control.new()
     menu_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
-    add_child(menu_panel)
+    ui_layer.add_child(menu_panel)
     var dim := ColorRect.new()
     dim.color = Color(0.05, 0.15, 0.3, 0.45)
     dim.set_anchors_preset(Control.PRESET_FULL_RECT)
     menu_panel.add_child(dim)
-    var vb := VBoxContainer.new()
-    vb.set_anchors_preset(Control.PRESET_CENTER)
-    vb.add_theme_constant_override("separation", 14)
-    menu_panel.add_child(vb)
-    var title := _big_label("🏁 Corrida dos Bichinhos", 52, Color(1, 0.85, 0.2))
+    # 720 px wide: fits even an 800 px window with margin, and is
+    # centred (not starting at the centre) at 1280x720 and larger.
+    var vb := _centered_vbox(menu_panel, 720)
+    var title := _big_label("🏁 Corrida dos Bichinhos", 48, Color(1, 0.85, 0.2))
     title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     vb.add_child(title)
     var sub := _big_label("Escolha o seu bichinho:", 28, Color(1, 1, 1))
     sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -359,12 +394,15 @@ func _build_menu() -> void:
     for animal in SELECTABLE:
         var info: Dictionary = KartFactoryScript.ANIMALS[animal]
         var b := _big_button(str(info["name"]))
+        b.custom_minimum_size = Vector2(220, 64)
+        b.add_theme_font_size_override("font_size", 26)
         b.toggle_mode = true
         b.button_pressed = (animal == selected_animal)
         b.pressed.connect(_on_select_animal.bind(animal))
         row.add_child(b)
     var note := _big_label("💛 Aviso aos pais: corrida calma, devagar e sem sustos.\nO modo assistir deixa a corrida rolar sozinha —\npeguem o manete ou o teclado quando quiserem guiar.", 22, Color(1, 1, 1))
     note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     vb.add_child(note)
     var go := _big_button("▶ Começar a corrida")
     go.pressed.connect(_start_countdown)
@@ -377,17 +415,15 @@ func _build_podium() -> void:
     podium_panel = Control.new()
     podium_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
     podium_panel.visible = false
-    add_child(podium_panel)
+    ui_layer.add_child(podium_panel)
     var dim := ColorRect.new()
     dim.color = Color(0.05, 0.15, 0.3, 0.55)
     dim.set_anchors_preset(Control.PRESET_FULL_RECT)
     podium_panel.add_child(dim)
-    var vb := VBoxContainer.new()
-    vb.set_anchors_preset(Control.PRESET_CENTER)
-    vb.add_theme_constant_override("separation", 14)
-    podium_panel.add_child(vb)
-    var title := _big_label("🏆 Fim da corrida!", 52, Color(1, 0.85, 0.2))
+    var vb := _centered_vbox(podium_panel, 720)
+    var title := _big_label("🏆 Fim da corrida!", 48, Color(1, 0.85, 0.2))
     title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     vb.add_child(title)
     podium_list = _big_label("", 30, Color(1, 1, 1))
     podium_list.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -419,15 +455,12 @@ func _build_pause() -> void:
     pause_panel = Control.new()
     pause_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
     pause_panel.visible = false
-    add_child(pause_panel)
+    ui_layer.add_child(pause_panel)
     var dim := ColorRect.new()
     dim.color = Color(0, 0, 0, 0.5)
     dim.set_anchors_preset(Control.PRESET_FULL_RECT)
     pause_panel.add_child(dim)
-    var vb := VBoxContainer.new()
-    vb.set_anchors_preset(Control.PRESET_CENTER)
-    vb.add_theme_constant_override("separation", 14)
-    pause_panel.add_child(vb)
+    var vb := _centered_vbox(pause_panel, 520)
     var t := _big_label("⏸ Pausa", 48, Color(1, 1, 1))
     t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     vb.add_child(t)
@@ -587,7 +620,20 @@ func _handle_input(_delta: float) -> void:
         p["throttle_input"] = true
         p["brake_input"] = false
     else:
-        p["steer_input"] = steer
+        # INVERTED-CONTROLS FIX: Input.get_axis("steer_left",
+        # "steer_right") is -1 for left / +1 for right, and the joypad
+        # left stick is the same (-1 left, +1 right). But the kart's
+        # lateral coordinate is track.lateral_at(), which points to
+        # the kart's LEFT, not its right: lateral_at() returns
+        # (tan.z, 0, -tan.x), i.e. minus the camera's right vector
+        # (forward x up). _update_racers() adds steer to "lateral",
+        # so a raw +1 (right) used to move the kart toward screen
+        # left — left key went right, right key went left, exactly
+        # as Bruno reported. Negating here makes left = screen left
+        # and right = screen right from the behind-kart camera.
+        # AI steering is untouched: it is computed directly in
+        # lateral coordinates, so it stays self-consistent.
+        p["steer_input"] = -steer
         p["throttle_input"] = throttle
         p["brake_input"] = braking
 

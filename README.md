@@ -81,7 +81,7 @@ modo assistir e manete.
 ## Estrutura do projeto
 
 ```
-project.godot            # Godot 4.7.2, Forward+, janela 1280x720
+project.godot            # Godot 4.7.2, Forward+, base 1280x720, abre maximizado
 export_presets.cfg       # preset Windows Desktop -> export/CorridaDosBichinhos.exe
 scenes/main.tscn         # cena principal (o resto é criado por código)
 scripts/main.gd          # estados do jogo, corrida, HUD, menus, pódio, câmera
