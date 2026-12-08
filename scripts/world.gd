@@ -458,7 +458,270 @@ static func build(parent: Node3D, track: RaceTrack) -> void:
     balloon2.add_child(env2)
     parent.add_child(balloon2)
 
-static func _near_track(p: Vector3, track: RaceTrack, margin: float) -> bool:
+static func build_track2(parent: Node3D, track: Track2) -> void:
+    # Scenery for TRACK 2 ("Pista do Jardim"), same toy-village
+    # language as track 1, laid out for this circuit's shape:
+    #   1. Village square — the south straight at the start, houses
+    #      and a fountain just north of the line.
+    #   2. Flower garden — the sweeping east curve, flower beds and
+    #      trees outside the bend.
+    #   3. Lake curve — the gentle S-dip on the north side, with a
+    #      pond in the infield and chevron boards before the bend.
+    #   4. West bulge — a couple of houses on the far west curve.
+    # The big balloon hangs EAST of the start straight, ahead of the
+    # east curve, so the child sees it long before reaching it.
+    var rng := RandomNumberGenerator.new()
+    rng.seed = 20261208
+    var ground := MeshInstance3D.new()
+    var plane := PlaneMesh.new()
+    plane.size = Vector2(420, 320)
+    ground.mesh = plane
+    var gm := mat(Color(0.42, 0.72, 0.33), 1.0)
+    gm.albedo_texture = _grass_texture()
+    gm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+    ground.material_override = gm
+    parent.add_child(ground)
+    var hill_mat := mat(Color(0.62, 0.8, 0.55), 1.0)
+    for h in [Vector3(-170, -4, -110), Vector3(180, -5, 90), Vector3(40, -6, -140), Vector3(-40, -6, 150), Vector3(190, -4, -80)]:
+        var hill := MeshInstance3D.new()
+        var s := SphereMesh.new()
+        s.radius = 55.0
+        s.height = 40.0
+        s.radial_segments = 24
+        s.rings = 12
+        hill.mesh = s
+        hill.position = h
+        hill.scale = Vector3(1.6, 0.45, 1.0)
+        hill.material_override = hill_mat
+        parent.add_child(hill)
+    var leaf_cols := [Color(0.35, 0.65, 0.35), Color(0.4, 0.7, 0.4), Color(0.3, 0.6, 0.38), Color(0.48, 0.72, 0.4)]
+    for i in range(70):
+        var ang := rng.randf_range(0, TAU)
+        var rad := rng.randf_range(0, 1)
+        var x := cos(ang) * (60.0 + rad * 110.0)
+        var z := sin(ang) * (40.0 + rad * 85.0)
+        var p := Vector3(x, 0, z)
+        if _near_track(p, track, 13.0):
+            continue
+        _tree(parent, p, rng.randf_range(0.8, 1.6), leaf_cols[rng.randi_range(0, leaf_cols.size() - 1)])
+    # --- SECTION 1: village square at the start ------------------------
+    # Start line is at track dist 0 = (-70, 0, 30), heading east.
+    var pastel_walls := [Color(0.95, 0.75, 0.72), Color(0.75, 0.82, 0.95), Color(0.95, 0.88, 0.65), Color(0.82, 0.9, 0.78)]
+    var pastel_roofs := [Color(0.85, 0.45, 0.4), Color(0.45, 0.55, 0.75), Color(0.9, 0.65, 0.35)]
+    var sq_houses := [Vector3(-88, 0, 8), Vector3(-48, 0, 4), Vector3(-8, 0, 10), Vector3(28, 0, 6)]
+    for i in range(sq_houses.size()):
+        _house(parent, sq_houses[i], pastel_walls[i % pastel_walls.size()], pastel_roofs[i % pastel_roofs.size()], rng.randf_range(0, TAU), 0.9)
+    var fountain := Node3D.new()
+    fountain.position = Vector3(-55, 0, 18)
+    var basin := MeshInstance3D.new()
+    var bc := CylinderMesh.new()
+    bc.top_radius = 3.0
+    bc.bottom_radius = 3.2
+    bc.height = 0.8
+    basin.mesh = bc
+    basin.position = Vector3(0, 0.4, 0)
+    basin.material_override = mat(Color(0.85, 0.85, 0.88), 0.7)
+    fountain.add_child(basin)
+    var water := MeshInstance3D.new()
+    var wc := CylinderMesh.new()
+    wc.top_radius = 2.6
+    wc.bottom_radius = 2.6
+    wc.height = 0.15
+    water.mesh = wc
+    water.position = Vector3(0, 0.75, 0)
+    water.material_override = mat(Color(0.45, 0.7, 0.95), 0.25, 0.2)
+    fountain.add_child(water)
+    parent.add_child(fountain)
+    var flower_cols := [Color(0.95, 0.4, 0.5), Color(1, 0.8, 0.25), Color(0.6, 0.5, 0.95), Color(0.95, 0.6, 0.8)]
+    for fb in [Vector3(-62, 0, 20), Vector3(-32, 0, 20), Vector3(15, 0, 20)]:
+        _flower_bed(parent, fb, flower_cols)
+    for lx in [-50.0, -20.0, 10.0, 40.0]:
+        var lamp := Node3D.new()
+        lamp.position = Vector3(lx, 0, 20)
+        var pole := MeshInstance3D.new()
+        var pc2 := CylinderMesh.new()
+        pc2.top_radius = 0.08
+        pc2.bottom_radius = 0.08
+        pc2.height = 3.4
+        pole.mesh = pc2
+        pole.position = Vector3(0, 1.7, 0)
+        pole.material_override = mat(Color(0.25, 0.25, 0.3), 0.5, 0.4)
+        lamp.add_child(pole)
+        var bulb := MeshInstance3D.new()
+        var bs := SphereMesh.new()
+        bs.radius = 0.3
+        bs.height = 0.6
+        bulb.mesh = bs
+        bulb.position = Vector3(0, 3.5, 0)
+        bulb.material_override = mat(Color(1, 0.95, 0.7), 0.4, 0.0)
+        lamp.add_child(bulb)
+        parent.add_child(lamp)
+    # --- SECTION 2: flower garden on the east sweep --------------------
+    for fb in [Vector3(105, 0, 5), Vector3(102, 0, 32), Vector3(108, 0, -18)]:
+        _flower_bed(parent, fb, flower_cols)
+    _tree(parent, Vector3(112, 0, -8), 1.1, Color(0.4, 0.7, 0.4))
+    _tree(parent, Vector3(108, 0, 18), 1.0, Color(0.35, 0.65, 0.35))
+    # --- SECTION 3: lake curve (the north S-dip) -----------------------
+    # A pond in the infield of the dip, with trees around it — the
+    # child can spot the blue pond before the bend.
+    var pond := Node3D.new()
+    pond.position = Vector3(25, 0, -10)
+    var pond_disc := MeshInstance3D.new()
+    var pdc := CylinderMesh.new()
+    pdc.top_radius = 5.0
+    pdc.bottom_radius = 5.0
+    pdc.height = 0.2
+    pond_disc.mesh = pdc
+    pond_disc.position = Vector3(0, 0.1, 0)
+    pond_disc.material_override = mat(Color(0.45, 0.7, 0.95), 0.25, 0.2)
+    pond.add_child(pond_disc)
+    var pond_ring := MeshInstance3D.new()
+    var pring := TorusMesh.new()
+    pring.inner_radius = 4.6
+    pring.outer_radius = 5.2
+    pring.rings = 16
+    pring.ring_segments = 6
+    pond_ring.mesh = pring
+    pond_ring.position = Vector3(0, 0.22, 0)
+    pond_ring.rotation = Vector3(PI / 2, 0, 0)
+    pond_ring.material_override = mat(Color(0.9, 0.95, 0.85), 0.8)
+    pond.add_child(pond_ring)
+    parent.add_child(pond)
+    _tree(parent, Vector3(8, 0, 2), 1.0, Color(0.35, 0.65, 0.35))
+    _tree(parent, Vector3(42, 0, -2), 1.1, Color(0.4, 0.7, 0.4))
+    _tree(parent, Vector3(25, 0, 8), 0.9, Color(0.3, 0.6, 0.38))
+    # --- chevron boards BEFORE the lake curve --------------------------
+    # The bend into the dip starts at ~dist 256; three big boards
+    # before it pull the eye round the corner.
+    for cd in [232.0, 244.0, 254.0]:
+        var c := track.point_at(cd)
+        var lat := track.lateral_at(cd)
+        var tan := track.tangent_at(cd)
+        _chevron_board(parent, c - lat * 10.5, atan2(-tan.x, -tan.z))
+    # --- SECTION 4: west bulge houses ----------------------------------
+    for i in range(2):
+        _house(parent, [Vector3(-112, 0, -18), Vector3(-118, 0, 28)][i], pastel_walls[(i + 1) % pastel_walls.size()], pastel_roofs[(i + 2) % pastel_roofs.size()], rng.randf_range(0, TAU), 0.9)
+    _tree(parent, Vector3(-108, 0, -40), 1.1, Color(0.35, 0.65, 0.35))
+    _tree(parent, Vector3(-105, 0, 45), 1.0, Color(0.48, 0.72, 0.4))
+    # --- start gantry ----------------------------------------------------
+    var c0 := track.point_at(0.0)
+    var tan0 := track.tangent_at(0.0)
+    var yaw := atan2(-tan0.x, -tan0.z)
+    var gantry := Node3D.new()
+    gantry.position = c0
+    gantry.rotation.y = yaw
+    parent.add_child(gantry)
+    var post_mat := mat(Color(0.2, 0.25, 0.45), 0.6, 0.3)
+    for side in [-1.0, 1.0]:
+        var post := MeshInstance3D.new()
+        var pb := BoxMesh.new()
+        pb.size = Vector3(0.9, 7.5, 0.9)
+        post.mesh = pb
+        post.position = Vector3(side * 8.5, 3.75, 0)
+        post.material_override = post_mat
+        gantry.add_child(post)
+    var beam := MeshInstance3D.new()
+    var beam_mesh := BoxMesh.new()
+    beam_mesh.size = Vector3(18.5, 2.2, 1.0)
+    beam.mesh = beam_mesh
+    beam.position = Vector3(0, 7.2, 0)
+    beam.material_override = mat(Color(0.15, 0.2, 0.4), 0.6, 0.2)
+    gantry.add_child(beam)
+    var title := Label3D.new()
+    title.text = "CORRIDA DOS BICHINHOS"
+    title.font_size = 96
+    title.pixel_size = 0.012
+    title.modulate = Color(1, 0.85, 0.2)
+    title.outline_size = 16
+    title.outline_modulate = Color(0, 0, 0)
+    title.position = Vector3(0, 7.2, -0.7)
+    gantry.add_child(title)
+    # --- banners along the track ------------------------------------------
+    var banner_cols := [Color(0.9, 0.55, 0.6), Color(0.55, 0.7, 0.95), Color(0.95, 0.8, 0.4), Color(0.6, 0.8, 0.6)]
+    var bd := 40.0
+    var bi := 0
+    while bd < track.total_length:
+        var c := track.point_at(bd)
+        var lat := track.lateral_at(bd)
+        var tan := track.tangent_at(bd)
+        for side in [-1.0, 1.0]:
+            var pole := MeshInstance3D.new()
+            var pc3 := CylinderMesh.new()
+            pc3.top_radius = 0.08
+            pc3.bottom_radius = 0.08
+            pc3.height = 4.5
+            pole.mesh = pc3
+            pole.position = c + lat * side * 10.5 + Vector3(0, 2.25, 0)
+            pole.material_override = mat(Color(0.9, 0.9, 0.9), 0.6)
+            parent.add_child(pole)
+            var ban := MeshInstance3D.new()
+            var bmesh := BoxMesh.new()
+            bmesh.size = Vector3(0.08, 1.6, 2.2)
+            ban.mesh = bmesh
+            ban.position = c + lat * side * 10.5 + Vector3(0, 3.6, 0)
+            ban.rotation.y = atan2(-tan.x, -tan.z)
+            ban.material_override = mat(banner_cols[bi % banner_cols.size()], 0.7)
+            parent.add_child(ban)
+        bd += 90.0
+        bi += 1
+    # --- clouds + balloons -------------------------------------------------
+    var cloud_mat := mat(Color(1, 1, 1), 1.0)
+    cloud_mat.emission_enabled = true
+    cloud_mat.emission = Color(0.85, 0.88, 0.95)
+    cloud_mat.emission_energy_multiplier = 0.25
+    for i in range(9):
+        var cl := Node3D.new()
+        cl.position = Vector3(rng.randf_range(-180, 180), rng.randf_range(35, 55), rng.randf_range(-130, 130))
+        for k in range(3):
+            var puff := MeshInstance3D.new()
+            var sp := SphereMesh.new()
+            sp.radius = rng.randf_range(4.0, 7.0)
+            sp.height = sp.radius * 1.4
+            puff.mesh = sp
+            puff.position = Vector3(k * 5.0 - 5.0, rng.randf_range(-1, 1), rng.randf_range(-2, 2))
+            puff.material_override = cloud_mat
+            cl.add_child(puff)
+        parent.add_child(cl)
+    var balloon := Node3D.new()
+    balloon.position = Vector3(130, 32, 20)
+    var env := MeshInstance3D.new()
+    var es := SphereMesh.new()
+    es.radius = 7.0
+    es.height = 15.0
+    env.mesh = es
+    env.material_override = mat(Color(0.55, 0.32, 0.85), 0.7)
+    balloon.add_child(env)
+    var band := MeshInstance3D.new()
+    var band_c := CylinderMesh.new()
+    band_c.top_radius = 5.2
+    band_c.bottom_radius = 5.2
+    band_c.height = 1.6
+    band.mesh = band_c
+    band.position = Vector3(0, 1.5, 0)
+    band.material_override = mat(Color(1, 0.85, 0.4), 0.7)
+    balloon.add_child(band)
+    var basket := MeshInstance3D.new()
+    var bk := BoxMesh.new()
+    bk.size = Vector3(2.2, 1.8, 2.2)
+    basket.mesh = bk
+    basket.position = Vector3(0, -8.5, 0)
+    basket.material_override = mat(Color(0.6, 0.4, 0.2), 0.9)
+    balloon.add_child(basket)
+    parent.add_child(balloon)
+    var balloon2 := Node3D.new()
+    balloon2.position = Vector3(-150, 48, -20)
+    var env2 := MeshInstance3D.new()
+    var es2 := SphereMesh.new()
+    es2.radius = 3.5
+    es2.height = 7.5
+    env2.mesh = es2
+    env2.material_override = mat(Color(0.95, 0.6, 0.55), 0.7)
+    balloon2.add_child(env2)
+    parent.add_child(balloon2)
+
+static func _near_track(p: Vector3, track, margin: float) -> bool:
+    # Untyped track: both RaceTrack (track 1) and Track2 share the
+    # same samples/point_at interface.
     # coarse check against centreline samples
     for i in range(0, track.samples.size(), 4):
         if Vector2(p.x - track.samples[i].x, p.z - track.samples[i].z).length() < margin:

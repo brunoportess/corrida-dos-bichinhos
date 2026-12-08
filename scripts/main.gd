@@ -7,6 +7,7 @@ extends Node3D
 ## 2 laps, 8 racers, gentle obstacles, podium at the end.
 
 const RaceTrackScript := preload("res://scripts/track.gd")
+const Track2Script := preload("res://scripts/track2.gd")
 const KartFactoryScript := preload("res://scripts/kart_factory.gd")
 const WorldBuilderScript := preload("res://scripts/world.gd")
 const MinimapScript := preload("res://scripts/minimap.gd")
@@ -27,7 +28,14 @@ const SELECTABLE := ["dog", "cat", "sheep"]
 
 enum State { MENU, COUNTDOWN, RACE, PODIUM, PAUSED }
 
-var track: RaceTrack
+var track  # RaceTrack (track 1) or Track2 — same point_at interface
+var track1: RaceTrack
+var track2: Track2
+var world_root: Node3D
+var road_container: RoadContainer
+var selected_track := 1
+var track_btn1: Button
+var track_btn2: Button
 var state: int = State.MENU
 var state_before_pause: int = State.RACE
 var selected_animal := "dog"
@@ -73,17 +81,59 @@ var preview_viewport: SubViewport
 var preview_root: Node3D
 var preview_kart: Node3D
 
-func _ready() -> void:
-    randomize()
-    track = RaceTrackScript.new()
-    var check: Dictionary = track.check_no_overlap()
-    print("Track check: ", check)
-    _setup_environment()
-    var world_root := Node3D.new()
+func _build_world() -> void:
+    # (Re)builds the whole track world for the selected track.
+    # Track 1 keeps its hand-built ribbon; track 2's asphalt comes
+    # from the Road Generator addon (build_road), with our kerbs on top.
+    if world_root != null and is_instance_valid(world_root):
+        world_root.free()
+        world_root = null
+    world_root = Node3D.new()
     world_root.name = "World"
     add_child(world_root)
-    track.build(world_root)
-    WorldBuilderScript.build(world_root, track)
+    if selected_track == 2:
+        track = track2
+        road_container = track2.build_road(world_root)
+        track2.build(world_root)
+        WorldBuilderScript.build_track2(world_root, track2)
+    else:
+        track = track1
+        road_container = null
+        track1.build(world_root)
+        WorldBuilderScript.build(world_root, track1)
+    if minimap != null:
+        minimap.set_track(track.samples)
+
+func _switch_track(idx: int) -> void:
+    if idx == selected_track:
+        return
+    selected_track = idx
+    _build_world()
+    for it in items:
+        (it["node"] as Node).free()
+    items.clear()
+    _build_items()
+    _place_racers_at_start()
+    _update_camera(0.0)
+    if track_btn1 != null:
+        track_btn1.button_pressed = (selected_track == 1)
+    if track_btn2 != null:
+        track_btn2.button_pressed = (selected_track == 2)
+    _toast("Pista 1 — Vila" if selected_track == 1 else "Pista 2 — Jardim (teste)")
+
+func _on_select_track(idx: int) -> void:
+    _switch_track(idx)
+
+func _ready() -> void:
+    randomize()
+    track1 = RaceTrackScript.new()
+    var check: Dictionary = track1.check_no_overlap()
+    print("Track 1 check: ", check)
+    track2 = Track2Script.new()
+    var check2: Dictionary = track2.check_no_overlap()
+    print("Track 2 check: ", check2)
+    _setup_environment()
+    _build_world()
     camera.fov = 55.0
     _build_racers()
     _build_items()
@@ -175,9 +225,9 @@ func _place_racers_at_start() -> void:
 
 func _update_racer_node(r: Dictionary) -> void:
     var node: Node3D = r["node"]
-    var c := track.point_at(r["dist"])
-    var lat := track.lateral_at(r["dist"])
-    var tan := track.tangent_at(r["dist"])
+    var c: Vector3 = track.point_at(r["dist"])
+    var lat: Vector3 = track.lateral_at(r["dist"])
+    var tan: Vector3 = track.tangent_at(r["dist"])
     node.position = c + lat * r["lateral"] + Vector3(0, 0.05, 0)
     node.rotation.y = atan2(-tan.x, -tan.z)
     # Subtle life: the driver's ears lean gently into a turn and
@@ -246,8 +296,8 @@ func _build_items() -> void:
         var dist: float = p[1]
         var lat: float = p[2]
         var node := Node3D.new()
-        var c := track.point_at(dist)
-        var l := track.lateral_at(dist)
+        var c: Vector3 = track.point_at(dist)
+        var l: Vector3 = track.lateral_at(dist)
         node.position = c + l * lat + Vector3(0, 0.1, 0)
         node.rotation.y = atan2(-track.tangent_at(dist).x, -track.tangent_at(dist).z)
         if kind == "star":
@@ -414,6 +464,27 @@ func _big_button(text: String) -> Button:
     b.add_theme_font_size_override("font_size", 30)
     return b
 
+func _track_button(text: String, tint: Color, id: int) -> Button:
+    var b := _big_button(text)
+    b.custom_minimum_size = Vector2(340, 56)
+    b.add_theme_font_size_override("font_size", 24)
+    b.toggle_mode = true
+    b.button_pressed = (selected_track == id)
+    var sb := StyleBoxFlat.new()
+    sb.bg_color = Color(tint.r * 0.5, tint.g * 0.5, tint.b * 0.5, 0.95)
+    sb.corner_radius_top_left = 12
+    sb.corner_radius_top_right = 12
+    sb.corner_radius_bottom_left = 12
+    sb.corner_radius_bottom_right = 12
+    sb.border_color = Color(1, 1, 1, 0.8)
+    sb.set_border_width_all(3)
+    b.add_theme_stylebox_override("normal", sb)
+    var sb_pressed := sb.duplicate() as StyleBoxFlat
+    sb_pressed.bg_color = tint
+    b.add_theme_stylebox_override("pressed", sb_pressed)
+    b.pressed.connect(_on_select_track.bind(id))
+    return b
+
 func _centered_vbox(parent: Control, min_width: float) -> VBoxContainer:
     # The old code used PRESET_CENTER on the VBox itself. That puts the
     # VBox's TOP-LEFT corner at the centre of the screen, so all its
@@ -531,6 +602,24 @@ func _build_menu() -> void:
         b.add_theme_stylebox_override("pressed", sb_pressed)
         b.pressed.connect(_on_select_animal.bind(animal))
         row.add_child(b)
+    # Track choice: track 1 (Vila) is the default; track 2 (Jardim)
+    # is the Road Generator test track. Switching rebuilds the world
+    # behind the menu, so the child sees the new track right away.
+    var track_sub := _big_label("Pista:", 28, Color(1, 1, 1))
+    track_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    vb.add_child(track_sub)
+    var track_row := HBoxContainer.new()
+    track_row.alignment = BoxContainer.ALIGNMENT_CENTER
+    track_row.add_theme_constant_override("separation", 16)
+    vb.add_child(track_row)
+    # Same pattern as the animal buttons: each track button is tinted
+    # with its own colour (darkened when idle, full colour when it is
+    # the selected track), so the choice reads without reading.
+    # Track 1 = warm orange (village), track 2 = leaf green (garden).
+    track_btn1 = _track_button("🏁 Pista 1 — Vila", Color(0.95, 0.55, 0.15), 1)
+    track_row.add_child(track_btn1)
+    track_btn2 = _track_button("🌳 Pista 2 — Jardim", Color(0.25, 0.75, 0.3), 2)
+    track_row.add_child(track_btn2)
     # Character preview: the chosen kart in THREE-QUARTER view, so
     # the child sees the animal's FACE and picks by looking, not
     # by reading. Rendered live in its own little viewport.
@@ -1055,8 +1144,8 @@ func _show_podium() -> void:
 func _update_camera(_delta: float) -> void:
     var p: Dictionary = _player()
     var node: Node3D = p["node"]
-    var tan := track.tangent_at(p["dist"])
-    var look := track.point_at(p["dist"] + 22.0)
+    var tan: Vector3 = track.tangent_at(p["dist"])
+    var look: Vector3 = track.point_at(p["dist"] + 22.0)
     # HERO framing: behind the kart, high and diagonal, but closer
     # than before — the dog and his kart read clearly, the track
     # ahead, the chevrons and the balloon stay in frame.
