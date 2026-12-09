@@ -355,7 +355,9 @@ func _update_racer_node(r: Dictionary) -> void:
 	var lat: Vector3 = track.lateral_at(r["dist"])
 	var tan: Vector3 = track.tangent_at(r["dist"])
 	node.position = c + lat * r["lateral"] + Vector3(0, 0.05, 0)
-	node.rotation.y = atan2(-tan.x, -tan.z)
+	var yaw := atan2(-tan.x, -tan.z)
+	var slope_pitch := asin(clampf(tan.y, -0.45, 0.45))
+	node.rotation = Vector3(slope_pitch, yaw, 0.0)
 
 	var steer := clampf(float(r.get("steer_last", 0.0)), -1.0, 1.0)
 	var is_turbo := (state == State.RACE and race_time < float(r["turbo_until"]))
@@ -436,15 +438,21 @@ func _build_items() -> void:
 	var puddle_mat := ToyMaterialsScript.water()
 	var banana_mat := ToyMaterialsScript.paint(Color(1.0, 0.88, 0.18))
 	var turbo_mat := ToyMaterialsScript.boost_pad()
+	var L: float = track.total_length
 	var placements := [
-		["star", 60.0, -3.0], ["star", 120.0, 3.5], ["star", 200.0, 0.0],
-		["star", 280.0, -4.0], ["star", 360.0, 4.0], ["star", 430.0, -2.0],
-		["star", 490.0, 2.5],
-		["box", 90.0, 0.0], ["box", 170.0, -3.5], ["box", 250.0, 3.0],
-		["box", 330.0, 0.0], ["box", 410.0, -3.0], ["box", 480.0, 3.5],
-		["puddle", 150.0, 2.0], ["puddle", 300.0, -2.5], ["puddle", 450.0, 1.5],
-		["banana", 110.0, 4.0], ["banana", 260.0, -4.0], ["banana", 390.0, 2.0],
-		["turbo", 80.0, 0.0], ["turbo", 220.0, 0.0], ["turbo", 380.0, 0.0],
+		["star", 0.07 * L, -3.0], ["star", 0.14 * L, 3.5], ["star", 0.22 * L, 0.0],
+		["star", 0.30 * L, -4.0], ["star", 0.38 * L, 4.0], ["star", 0.46 * L, -2.0],
+		["star", 0.54 * L, 2.5], ["star", 0.62 * L, -3.5], ["star", 0.70 * L, 3.0],
+		["star", 0.78 * L, 0.0], ["star", 0.86 * L, -3.0], ["star", 0.93 * L, 2.5],
+		["box", 0.11 * L, 0.0], ["box", 0.24 * L, -3.5], ["box", 0.36 * L, 3.0],
+		["box", 0.50 * L, 0.0], ["box", 0.64 * L, -3.0], ["box", 0.76 * L, 3.5],
+		["box", 0.90 * L, -2.0],
+		["puddle", 0.19 * L, 2.0], ["puddle", 0.42 * L, -2.5],
+		["puddle", 0.68 * L, 1.5], ["puddle", 0.84 * L, -2.0],
+		["banana", 0.16 * L, 4.0], ["banana", 0.33 * L, -4.0],
+		["banana", 0.58 * L, 2.0], ["banana", 0.81 * L, -3.5],
+		["turbo", 0.09 * L, 0.0], ["turbo", 0.27 * L, 0.0],
+		["turbo", 0.48 * L, 0.0], ["turbo", 0.66 * L, 0.0], ["turbo", 0.88 * L, 0.0],
 	]
 	for p in placements:
 		var kind: String = p[0]
@@ -453,8 +461,11 @@ func _build_items() -> void:
 		var node := Node3D.new()
 		var c: Vector3 = track.point_at(dist)
 		var l: Vector3 = track.lateral_at(dist)
+		var t_dir: Vector3 = track.tangent_at(dist)
 		node.position = c + l * lat + Vector3(0, 0.06, 0)
-		node.rotation.y = atan2(-track.tangent_at(dist).x, -track.tangent_at(dist).z)
+		var iyaw := atan2(-t_dir.x, -t_dir.z)
+		var ipitch := asin(clampf(t_dir.y, -0.45, 0.45)) if (kind == "turbo" or kind == "puddle") else 0.0
+		node.rotation = Vector3(ipitch, iyaw, 0.0)
 		if kind == "star":
 			var back := MeshInstance3D.new()
 			back.mesh = star_mesh
@@ -1289,10 +1300,12 @@ func _update_camera(_delta: float) -> void:
 	var p: Dictionary = _player()
 	var node: Node3D = p["node"]
 	var tan: Vector3 = track.tangent_at(p["dist"])
-	var look: Vector3 = track.point_at(p["dist"] + 20.0)
-	var desired := node.position - tan * 7.9 + Vector3(0, 4.5, 0)
+	var flat_tan := Vector3(tan.x, 0.0, tan.z)
+	flat_tan = flat_tan.normalized() if flat_tan.length() > 0.001 else Vector3.FORWARD
+	var look: Vector3 = track.point_at(p["dist"] + 22.0)
+	var desired := node.position - flat_tan * 7.9 + Vector3(0, 4.7, 0)
 	camera.position = camera.position.lerp(desired, 0.18)
-	camera.look_at(look + Vector3(0, 0.85, 0), Vector3.UP)
+	camera.look_at(look + Vector3(0, 0.9, 0), Vector3.UP)
 	var is_turbo := (state == State.RACE and race_time < float(p["turbo_until"]))
 	camera.fov = lerpf(camera.fov, 55.5 if is_turbo else 50.0, 0.10)
 	if sun:
