@@ -55,22 +55,25 @@ static func terrain_y(x: float, z: float, track, biome: int) -> float:
 	var mount_h := ring_t * ridge * peak_amp
 	return base_y + corridor * (mid_h + mount_h) + pond_dip
 
+static func _is_lite() -> bool:
+	return OS.has_feature("web") or OS.has_feature("mobile") or OS.has_feature("android") or OS.has_feature("ios")
+
 static func _build_terrain(parent: Node3D, track, biome: int) -> void:
-	const GRID := 128
+	var grid := 56 if _is_lite() else 128
 	const EXTENT := 340.0
-	var step := (EXTENT * 2.0) / float(GRID)
+	var step := (EXTENT * 2.0) / float(grid)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for iz in range(GRID + 1):
+	for iz in range(grid + 1):
 		var z := -EXTENT + float(iz) * step
-		for ix in range(GRID + 1):
+		for ix in range(grid + 1):
 			var x := -EXTENT + float(ix) * step
 			var y := terrain_y(x, z, track, biome)
-			st.set_uv(Vector2(float(ix) / float(GRID), float(iz) / float(GRID)))
+			st.set_uv(Vector2(float(ix) / float(grid), float(iz) / float(grid)))
 			st.add_vertex(Vector3(x, y, z))
-	var stride := GRID + 1
-	for iz in range(GRID):
-		for ix in range(GRID):
+	var stride := grid + 1
+	for iz in range(grid):
+		for ix in range(grid):
 			var v00 := iz * stride + ix
 			var v10 := v00 + 1
 			var v01 := v00 + stride
@@ -350,7 +353,7 @@ static func _grass_tufts(parent: Node3D, track, color: Color) -> void:
 				blade.material_override = tuft_mat
 				tuft.add_child(blade)
 			parent.add_child(tuft)
-		d += 14.0
+		d += 28.0 if _is_lite() else 14.0
 
 static func _chevron_board(parent: Node3D, pos: Vector3, yaw: float, turn_dir := 1.0) -> void:
 	var board := Node3D.new()
@@ -797,7 +800,8 @@ static func build(parent: Node3D, track: RaceTrack) -> void:
 	_grass_tufts(parent, track, Color(0.18, 0.48, 0.16))
 
 	var leaf_cols := [Color(0.28, 0.72, 0.24), Color(0.36, 0.78, 0.28), Color(0.24, 0.64, 0.30), Color(0.46, 0.80, 0.28)]
-	for i in range(110):
+	var tree_count := 55 if _is_lite() else 110
+	for i in range(tree_count):
 		var x := rng.randf_range(-245, 245)
 		var z := rng.randf_range(-225, 225)
 		if _near_track(Vector3(x, 0, z), track, 15.5):
@@ -867,7 +871,8 @@ static func build_track2(parent: Node3D, track: Track2) -> void:
 	_grass_tufts(parent, track, Color(0.16, 0.44, 0.18))
 
 	var leaf_cols := [Color(0.22, 0.70, 0.26), Color(0.32, 0.76, 0.24), Color(0.18, 0.60, 0.30)]
-	for i in range(110):
+	var tree_count := 55 if _is_lite() else 110
+	for i in range(tree_count):
 		var x := rng.randf_range(-245, 245)
 		var z := rng.randf_range(-225, 225)
 		if _near_track(Vector3(x, 0, z), track, 15.5):
@@ -930,7 +935,8 @@ static func build_track3(parent: Node3D, track: Track3) -> void:
 	rng.seed = 20261210
 	_build_terrain(parent, track, 2)
 
-	for i in range(110):
+	var tree_count := 55 if _is_lite() else 110
+	for i in range(tree_count):
 		var x := rng.randf_range(-245, 245)
 		var z := rng.randf_range(-235, 235)
 		if _near_track(Vector3(x, 0, z), track, 15.5):
