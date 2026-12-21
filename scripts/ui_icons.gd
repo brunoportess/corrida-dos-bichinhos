@@ -15,6 +15,52 @@ static func get_icon(id: String, size := 48) -> ImageTexture:
 	_cache[key] = tex
 	return tex
 
+static func get_shape_icon(shape_id: String, col: Color, size := 96) -> ImageTexture:
+	var key := "shape_" + shape_id + "_" + col.to_html(false) + "_" + str(size)
+	if _cache.has(key):
+		return _cache[key]
+	var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var s := float(size)
+	var dark := Color(0.06, 0.08, 0.14, 0.96)
+	var hi := Color(1, 1, 1, 0.34)
+	match shape_id:
+		"circle":
+			_fill_circle(img, 0.50 * s, 0.50 * s, 0.44 * s, dark)
+			_fill_circle(img, 0.50 * s, 0.50 * s, 0.38 * s, col)
+			_fill_ellipse(img, 0.38 * s, 0.32 * s, 0.14 * s, 0.09 * s, hi)
+		"square":
+			_fill_round_rect(img, 0.09 * s, 0.09 * s, 0.91 * s, 0.91 * s, 0.12 * s, dark)
+			_fill_round_rect(img, 0.15 * s, 0.15 * s, 0.85 * s, 0.85 * s, 0.09 * s, col)
+			_fill_round_rect(img, 0.21 * s, 0.21 * s, 0.54 * s, 0.34 * s, 0.05 * s, hi)
+		"triangle":
+			_fill_triangle(img, Vector2(0.50 * s, 0.06 * s), Vector2(0.05 * s, 0.90 * s), Vector2(0.95 * s, 0.90 * s), dark)
+			_fill_triangle(img, Vector2(0.50 * s, 0.16 * s), Vector2(0.14 * s, 0.84 * s), Vector2(0.86 * s, 0.84 * s), col)
+			_fill_ellipse(img, 0.44 * s, 0.44 * s, 0.07 * s, 0.11 * s, hi)
+		"star":
+			_fill_star(img, 0.50 * s, 0.52 * s, 0.47 * s, 0.22 * s, dark)
+			_fill_star(img, 0.50 * s, 0.52 * s, 0.40 * s, 0.18 * s, col)
+			_fill_star(img, 0.50 * s, 0.52 * s, 0.22 * s, 0.10 * s, hi)
+		"heart":
+			_fill_circle(img, 0.33 * s, 0.37 * s, 0.24 * s, dark)
+			_fill_circle(img, 0.67 * s, 0.37 * s, 0.24 * s, dark)
+			_fill_triangle(img, Vector2(0.10 * s, 0.44 * s), Vector2(0.90 * s, 0.44 * s), Vector2(0.50 * s, 0.92 * s), dark)
+			_fill_circle(img, 0.33 * s, 0.37 * s, 0.19 * s, col)
+			_fill_circle(img, 0.67 * s, 0.37 * s, 0.19 * s, col)
+			_fill_triangle(img, Vector2(0.155 * s, 0.43 * s), Vector2(0.845 * s, 0.43 * s), Vector2(0.50 * s, 0.84 * s), col)
+			_fill_ellipse(img, 0.31 * s, 0.30 * s, 0.09 * s, 0.06 * s, hi)
+		"diamond":
+			_fill_triangle(img, Vector2(0.50 * s, 0.05 * s), Vector2(0.10 * s, 0.50 * s), Vector2(0.90 * s, 0.50 * s), dark)
+			_fill_triangle(img, Vector2(0.50 * s, 0.95 * s), Vector2(0.10 * s, 0.50 * s), Vector2(0.90 * s, 0.50 * s), dark)
+			_fill_triangle(img, Vector2(0.50 * s, 0.13 * s), Vector2(0.18 * s, 0.50 * s), Vector2(0.82 * s, 0.50 * s), col)
+			_fill_triangle(img, Vector2(0.50 * s, 0.87 * s), Vector2(0.18 * s, 0.50 * s), Vector2(0.82 * s, 0.50 * s), col)
+			_fill_triangle(img, Vector2(0.50 * s, 0.22 * s), Vector2(0.28 * s, 0.48 * s), Vector2(0.50 * s, 0.48 * s), hi)
+		_:
+			_fill_circle(img, 0.50 * s, 0.50 * s, 0.40 * s, col)
+	var tex := ImageTexture.create_from_image(img)
+	_cache[key] = tex
+	return tex
+
 static func make_icon_rect(id: String, px := 28) -> TextureRect:
 	var tr := TextureRect.new()
 	tr.texture = get_icon(id, maxi(px, 32))
@@ -374,6 +420,61 @@ static func _render_icon(id: String, size: int) -> ImageTexture:
 				_fill_circle(img, 0.20 * s, 0.48 * s, 0.11 * s, Color(0.95, 0.32, 0.24))
 				_fill_ellipse(img, 0.65 * s, 0.48 * s, 0.07 * s, 0.24 * s, Color(0.96, 0.68, 0.08))
 				_fill_arc(img, 0.68 * s, 0.48 * s, 0.11 * s, 0.17 * s, -0.75, 0.75, white)
+			"shapes":
+				_fill_circle(img, 0.32 * s, 0.38 * s, 0.24 * s, dark)
+				_fill_circle(img, 0.32 * s, 0.38 * s, 0.20 * s, Color(0.95, 0.26, 0.24))
+				_fill_triangle(img, Vector2(0.66 * s, 0.14 * s), Vector2(0.42 * s, 0.58 * s), Vector2(0.90 * s, 0.58 * s), dark)
+				_fill_triangle(img, Vector2(0.66 * s, 0.21 * s), Vector2(0.48 * s, 0.54 * s), Vector2(0.84 * s, 0.54 * s), Color(0.24, 0.78, 0.34))
+				_fill_star(img, 0.50 * s, 0.68 * s, 0.29 * s, 0.13 * s, dark)
+				_fill_star(img, 0.50 * s, 0.68 * s, 0.24 * s, 0.105 * s, Color(1.0, 0.84, 0.16))
+			"cards":
+				_fill_round_rect(img, 0.12 * s, 0.18 * s, 0.58 * s, 0.82 * s, 0.08 * s, dark)
+				_fill_round_rect(img, 0.16 * s, 0.22 * s, 0.54 * s, 0.78 * s, 0.06 * s, Color(0.22, 0.56, 0.96))
+				_fill_round_rect(img, 0.38 * s, 0.14 * s, 0.88 * s, 0.86 * s, 0.08 * s, dark)
+				_fill_round_rect(img, 0.42 * s, 0.18 * s, 0.84 * s, 0.82 * s, 0.06 * s, white)
+				_fill_star(img, 0.63 * s, 0.50 * s, 0.18 * s, 0.08 * s, Color(1.0, 0.80, 0.14))
+			"xylophone":
+				var cols := [
+					Color(0.95, 0.28, 0.28),
+					Color(1.0, 0.76, 0.14),
+					Color(0.26, 0.78, 0.34),
+					Color(0.24, 0.58, 0.96),
+				]
+				for bi in range(4):
+					var bx := 0.10 + float(bi) * 0.21
+					var bh := 0.74 - float(bi) * 0.09
+					_fill_round_rect(img, bx * s, 0.18 * s, (bx + 0.17) * s, (0.18 + bh) * s, 0.05 * s, dark)
+					_fill_round_rect(img, (bx + 0.025) * s, 0.205 * s, (bx + 0.145) * s, (0.155 + bh) * s, 0.04 * s, cols[bi])
+					_fill_circle(img, (bx + 0.085) * s, 0.28 * s, 0.03 * s, white)
+					_fill_circle(img, (bx + 0.085) * s, (0.10 + bh) * s, 0.03 * s, white)
+				_fill_capsule(img, Vector2(0.18 * s, 0.86 * s), Vector2(0.76 * s, 0.30 * s), 0.04 * s, Color(0.92, 0.78, 0.56))
+				_fill_circle(img, 0.78 * s, 0.28 * s, 0.095 * s, dark)
+				_fill_circle(img, 0.78 * s, 0.28 * s, 0.072 * s, Color(0.96, 0.96, 0.98))
+			"card_back":
+				_fill_round_rect(img, 0.08 * s, 0.06 * s, 0.92 * s, 0.94 * s, 0.12 * s, Color(1.0, 0.88, 0.24))
+				_fill_round_rect(img, 0.14 * s, 0.12 * s, 0.86 * s, 0.88 * s, 0.09 * s, Color(0.14, 0.38, 0.78))
+				_fill_ring(img, 0.50 * s, 0.50 * s, 0.24 * s, 0.29 * s, Color(0.45, 0.78, 1.0, 0.65))
+				_fill_star(img, 0.50 * s, 0.50 * s, 0.22 * s, 0.10 * s, Color(1.0, 0.86, 0.22))
+			"bulb":
+				_fill_circle(img, 0.50 * s, 0.40 * s, 0.34 * s, Color(1.0, 0.92, 0.28, 0.36))
+				_fill_circle(img, 0.50 * s, 0.38 * s, 0.26 * s, dark)
+				_fill_circle(img, 0.50 * s, 0.38 * s, 0.22 * s, Color(1.0, 0.86, 0.18))
+				_fill_round_rect(img, 0.36 * s, 0.54 * s, 0.64 * s, 0.72 * s, 0.04 * s, Color(1.0, 0.86, 0.18))
+				_fill_round_rect(img, 0.36 * s, 0.68 * s, 0.64 * s, 0.84 * s, 0.05 * s, Color(0.76, 0.80, 0.86))
+				_fill_ellipse(img, 0.42 * s, 0.30 * s, 0.07 * s, 0.05 * s, Color(1, 1, 1, 0.75))
+			"back":
+				_fill_triangle(img, Vector2(0.12 * s, 0.50 * s), Vector2(0.50 * s, 0.18 * s), Vector2(0.50 * s, 0.82 * s), dark)
+				_fill_round_rect(img, 0.42 * s, 0.34 * s, 0.88 * s, 0.66 * s, 0.06 * s, dark)
+				_fill_triangle(img, Vector2(0.19 * s, 0.50 * s), Vector2(0.49 * s, 0.25 * s), Vector2(0.49 * s, 0.75 * s), white)
+				_fill_round_rect(img, 0.43 * s, 0.39 * s, 0.83 * s, 0.61 * s, 0.045 * s, white)
+			"rotate_phone":
+				# Cute horizontal smartphone body + curved rotation arrow
+				_fill_round_rect(img, 0.10 * s, 0.42 * s, 0.76 * s, 0.82 * s, 0.08 * s, dark)
+				_fill_round_rect(img, 0.14 * s, 0.46 * s, 0.72 * s, 0.78 * s, 0.06 * s, white)
+				_fill_round_rect(img, 0.20 * s, 0.50 * s, 0.64 * s, 0.74 * s, 0.03 * s, Color(0.24, 0.68, 0.98))
+				_fill_circle(img, 0.68 * s, 0.62 * s, 0.03 * s, dark)
+				_fill_arc(img, 0.56 * s, 0.40 * s, 0.20 * s, 0.29 * s, -PI * 0.92, -0.15, Color(1.0, 0.88, 0.20))
+				_fill_triangle(img, Vector2(0.84 * s, 0.26 * s), Vector2(0.90 * s, 0.45 * s), Vector2(0.68 * s, 0.41 * s), Color(1.0, 0.88, 0.20))
 			_:
 				_fill_circle(img, 0.5 * s, 0.5 * s, 0.36 * s, white)
 

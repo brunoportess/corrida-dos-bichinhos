@@ -7,6 +7,7 @@ extends Node
 
 const MIX_RATE := 22050
 const SFX_POOL_SIZE := 10
+const SETTINGS_PATH := "user://settings.cfg"
 
 var muted := false
 var sfx_volume := 0.85
@@ -46,7 +47,24 @@ func _ready() -> void:
 	_bgm_player.volume_db = -80.0
 	add_child(_bgm_player)
 
+	load_audio_settings()
 	_apply_volumes()
+
+func load_audio_settings() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load(SETTINGS_PATH) != OK:
+		return
+	muted = bool(cfg.get_value("audio", "muted", false))
+	sfx_volume = clampf(float(cfg.get_value("audio", "sfx_volume", 0.85)), 0.0, 1.0)
+	bgm_volume = clampf(float(cfg.get_value("audio", "bgm_volume", 0.45)), 0.0, 1.0)
+
+func save_audio_settings() -> void:
+	var cfg := ConfigFile.new()
+	cfg.load(SETTINGS_PATH)
+	cfg.set_value("audio", "muted", muted)
+	cfg.set_value("audio", "sfx_volume", sfx_volume)
+	cfg.set_value("audio", "bgm_volume", bgm_volume)
+	cfg.save(SETTINGS_PATH)
 
 func _randf_signed() -> float:
 	_rng_state = int(((_rng_state * 1664525) + 1013904223) & 0x7FFFFFFF)
@@ -274,6 +292,35 @@ func _build_sfx_bank() -> void:
 	_normalize_soft(b)
 	_sfx_bank["horn"] = _make_wav(b)
 
+	# hint: soft gentle wooden tap for educational games (never harsh)
+	b = _make_buf(0.12)
+	_add_tone(b, 0.0, 0.11, 320.0, 260.0, 0.34, "marimba", 0.006)
+	_normalize_soft(b, 0.55)
+	_sfx_bank["hint"] = _make_wav(b)
+
+	# flip: light card-flip tap
+	b = _make_buf(0.09)
+	_add_tone(b, 0.0, 0.08, 420.0, 580.0, 0.40, "sine", 0.005)
+	_normalize_soft(b, 0.65)
+	_sfx_bank["flip"] = _make_wav(b)
+
+	# match: joyful 3-note bell triad
+	b = _make_buf(0.48)
+	_add_tone(b, 0.00, 0.34, 523.25, 523.25, 0.38, "bell")
+	_add_tone(b, 0.07, 0.36, 659.25, 659.25, 0.38, "bell")
+	_add_tone(b, 0.14, 0.34, 783.99, 783.99, 0.40, "bell")
+	_normalize_soft(b)
+	_sfx_bank["match"] = _make_wav(b)
+
+	# note_0 .. note_7: warm marimba C5 major scale for Xylophone Musical
+	var scale_freqs := [523.25, 587.33, 659.25, 698.46, 783.99, 880.00, 987.77, 1046.50]
+	for ni in range(scale_freqs.size()):
+		b = _make_buf(0.58)
+		_add_tone(b, 0.0, 0.55, scale_freqs[ni], scale_freqs[ni], 0.56, "marimba", 0.006)
+		_add_tone(b, 0.0, 0.42, scale_freqs[ni], scale_freqs[ni], 0.22, "bell", 0.008)
+		_normalize_soft(b, 0.78)
+		_sfx_bank["note_" + str(ni)] = _make_wav(b)
+
 func _build_voice_bank() -> void:
 	# Cute, gentle toy-instrument impressions for each of the 8 animals.
 	var b := _make_buf(0.36)
@@ -463,6 +510,14 @@ func set_bgm_ducked(ducked: bool) -> void:
 func ensure_bgm_playing() -> void:
 	if _bgm_player != null and _current_bgm_track != -1 and not muted and bgm_volume > 0.001 and not _bgm_player.playing:
 		_bgm_player.play()
+
+func stop_bgm() -> void:
+	_current_bgm_track = -1
+	if _bgm_player != null and _bgm_player.playing:
+		_bgm_player.stop()
+
+func play_note(idx: int) -> void:
+	play_sfx("note_" + str(clampi(idx, 0, 7)), 1.0, 0.96)
 
 func set_muted(m: bool) -> void:
 	muted = m

@@ -10,11 +10,16 @@ config_version=5
 
 [application]
 
-config/name="Corrida dos Bichinhos"
-config/description="Corrida 3D calma para crianças: bichinhos de kart, modo assistir, manete e teclado."
-run/main_scene="res://scenes/main.tscn"
+config/name="Vila dos Bichinhos"
+config/description="Suíte educativa e calma para crianças: Corrida, Cores e Formas, Memória e Xilofone Musical."
+run/main_scene="res://scenes/hub.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")
 config/icon="res://icon.svg"
+
+[autoload]
+
+GameAudio="*res://scripts/audio_manager.gd"
+RotateOverlay="*res://scripts/rotate_overlay.gd"
 
 [display]
 

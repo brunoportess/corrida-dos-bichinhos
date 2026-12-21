@@ -151,6 +151,10 @@ var pause_mute_btn: Button
 var fullscreen_btn: Button
 var pause_btn_ref: Button = null
 var touch_controls_root: Control = null
+var touch_left_btn: Button = null
+var touch_right_btn: Button = null
+var touch_honk_btn: Button = null
+var active_touch_points: Dictionary = {}
 var touch_steer_left := false
 var touch_steer_right := false
 var touch_ui_active := false
@@ -424,6 +428,7 @@ func _load_settings() -> void:
 
 func _save_settings() -> void:
 	var cfg := ConfigFile.new()
+	cfg.load(SETTINGS_PATH)
 	cfg.set_value("game", "animal", selected_animal)
 	cfg.set_value("game", "kart_style", selected_kart_style)
 	cfg.set_value("game", "track", selected_track)
@@ -433,12 +438,29 @@ func _save_settings() -> void:
 		cfg.set_value("audio", "bgm_volume", audio.bgm_volume)
 	cfg.save(SETTINGS_PATH)
 
+func _go_to_hub() -> void:
+	get_tree().paused = false
+	touch_steer_left = false
+	touch_steer_right = false
+	_clear_splash_rings()
+	_clear_floating_icons()
+	_clear_podium_stage()
+	if audio != null:
+		audio.set_bgm_ducked(false)
+		audio.update_engine(0.0, MAX_SPEED, false, false, 1.0)
+		audio.play_sfx("ui_click")
+	get_tree().change_scene_to_file("res://scenes/hub.tscn")
+
 func _ready() -> void:
 	randomize()
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	audio = AudioManagerScript.new()
-	audio.name = "AudioManager"
-	add_child(audio)
+	var shared_audio := get_node_or_null("/root/GameAudio")
+	if shared_audio != null:
+		audio = shared_audio
+	else:
+		audio = AudioManagerScript.new()
+		audio.name = "AudioManager"
+		add_child(audio)
 	_load_settings()
 
 	track1 = RaceTrackScript.new()
@@ -602,6 +624,8 @@ func _update_floating_icons(delta: float) -> void:
 func _rumble(weak: float, strong: float, duration: float) -> void:
 	if Input.get_connected_joypads().size() > 0:
 		Input.start_joy_vibration(0, weak, strong, duration)
+	if OS.has_feature("mobile") or OS.has_feature("android"):
+		Input.vibrate_handheld(int(clampf(duration * 350.0, 20.0, 80.0)))
 
 func _trigger_honk() -> void:
 	if race_time - last_honk_time < 0.45:
@@ -1107,6 +1131,7 @@ func _build_hud() -> void:
 	left_btn.button_down.connect(func(): touch_steer_left = true)
 	left_btn.button_up.connect(func(): touch_steer_left = false)
 	touch_controls_root.add_child(left_btn)
+	touch_left_btn = left_btn
 
 	var right_btn := _arcade_button("", Color(0.16, 0.46, 0.88, 0.80), Vector2(124, 96), 44, "arrow_right", 52)
 	right_btn.focus_mode = Control.FOCUS_NONE
@@ -1115,13 +1140,16 @@ func _build_hud() -> void:
 	right_btn.button_down.connect(func(): touch_steer_right = true)
 	right_btn.button_up.connect(func(): touch_steer_right = false)
 	touch_controls_root.add_child(right_btn)
+	touch_right_btn = right_btn
 
 	var honk_btn := _arcade_button("", Color(0.94, 0.62, 0.14, 0.85), Vector2(104, 84), 38, "horn", 46)
 	honk_btn.focus_mode = Control.FOCUS_NONE
+	honk_btn.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
 	honk_btn.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	honk_btn.position = Vector2(-260, -104)
 	honk_btn.pressed.connect(_trigger_honk)
 	touch_controls_root.add_child(honk_btn)
+	touch_honk_btn = honk_btn
 
 	# Center countdown
 	countdown_label = _big_label("", 150, Color(1, 0.88, 0.18))
@@ -1175,8 +1203,12 @@ func _build_menu() -> void:
 	title_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	title_row.add_theme_constant_override("separation", 12)
 	vb.add_child(title_row)
+	var back_hub_btn := _arcade_button("Jogos", Color(0.14, 0.34, 0.62, 0.92), Vector2(126, 42), 18, "back", 22)
+	back_hub_btn.focus_mode = Control.FOCUS_NONE
+	back_hub_btn.pressed.connect(_go_to_hub)
+	title_row.add_child(back_hub_btn)
 	title_row.add_child(UiIconsScript.make_icon_rect("flag", 38))
-	var title := _big_label("Corrida dos Bichinhos", 40, Color(1.0, 0.86, 0.18))
+	var title := _big_label("Corrida dos Bichinhos", 38, Color(1.0, 0.86, 0.18))
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title_row.add_child(title)
 	menu_mute_btn = _arcade_button("", Color(0.14, 0.34, 0.62, 0.92), Vector2(58, 42), 20, "sound_on", 26)
@@ -1472,9 +1504,12 @@ func _build_pause() -> void:
 	resume.pressed.connect(_on_pause)
 	vb.add_child(resume)
 	pause_resume_btn = resume
-	var quit := _arcade_button("Voltar ao início", Color(0.22, 0.44, 0.82), Vector2(300, 56), 25, "home", 24)
+	var quit := _arcade_button("Voltar ao início", Color(0.22, 0.44, 0.82), Vector2(300, 52), 23, "home", 22)
 	quit.pressed.connect(_show_menu)
 	vb.add_child(quit)
+	var switch_game := _arcade_button("Trocar jogo", Color(0.56, 0.30, 0.80), Vector2(300, 50), 22, "back", 22)
+	switch_game.pressed.connect(_go_to_hub)
+	vb.add_child(switch_game)
 
 func _sync_audio_ui() -> void:
 	if audio == null:
@@ -1529,6 +1564,7 @@ func _on_bgm_volume_changed(val: float) -> void:
 
 func _show_menu() -> void:
 	state = State.MENU
+	active_touch_points.clear()
 	touch_steer_left = false
 	touch_steer_right = false
 	hud.visible = false
@@ -1605,6 +1641,7 @@ func _on_select_animal(animal: String) -> void:
 	_save_settings()
 
 func _start_countdown(start_in_auto: bool = true) -> void:
+	active_touch_points.clear()
 	touch_steer_left = false
 	touch_steer_right = false
 	_clear_splash_rings()
@@ -1666,6 +1703,7 @@ func _on_pause() -> void:
 			audio.set_bgm_ducked(false)
 			audio.play_sfx("ui_click")
 	elif state == State.RACE or state == State.COUNTDOWN:
+		active_touch_points.clear()
 		touch_steer_left = false
 		touch_steer_right = false
 		state_before_pause = state
@@ -1748,6 +1786,18 @@ func _animate_world(delta: float) -> void:
 			if bi < bobber_base_y.size():
 				b.position.y = float(bobber_base_y[bi]) + sin(anim_time * 0.75 + float(bi) * 1.8) * 1.4
 
+func _recompute_touch_steer() -> void:
+	var left := false
+	var right := false
+	for pos in active_touch_points.values():
+		var p: Vector2 = pos
+		if touch_left_btn != null and touch_left_btn.get_global_rect().grow(26.0).has_point(p):
+			left = true
+		if touch_right_btn != null and touch_right_btn.get_global_rect().grow(26.0).has_point(p):
+			right = true
+	touch_steer_left = left
+	touch_steer_right = right
+
 func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch and event.pressed:
 		if not touch_ui_active:
@@ -1755,6 +1805,31 @@ func _input(event: InputEvent) -> void:
 	if audio != null:
 		if (event is InputEventMouseButton and event.pressed) or (event is InputEventScreenTouch and event.pressed) or (event is InputEventKey and event.pressed) or (event is InputEventJoypadButton and event.pressed):
 			audio.ensure_bgm_playing()
+	if state == State.RACE and touch_ui_active:
+		if event is InputEventScreenTouch:
+			if event.pressed:
+				if touch_honk_btn != null and touch_honk_btn.get_global_rect().grow(16.0).has_point(event.position):
+					_trigger_honk()
+					get_viewport().set_input_as_handled()
+					return
+				var hit_l: bool = touch_left_btn != null and touch_left_btn.get_global_rect().grow(26.0).has_point(event.position)
+				var hit_r: bool = touch_right_btn != null and touch_right_btn.get_global_rect().grow(26.0).has_point(event.position)
+				if hit_l or hit_r:
+					active_touch_points[event.index] = event.position
+					_recompute_touch_steer()
+					get_viewport().set_input_as_handled()
+					return
+			else:
+				if active_touch_points.has(event.index):
+					active_touch_points.erase(event.index)
+					_recompute_touch_steer()
+					get_viewport().set_input_as_handled()
+					return
+		elif event is InputEventScreenDrag:
+			if active_touch_points.has(event.index):
+				active_touch_points[event.index] = event.position
+				_recompute_touch_steer()
+				return
 	if event.is_action_pressed("pause_game") or (state == State.PAUSED and event.is_action_pressed("ui_cancel")):
 		if state == State.RACE or state == State.COUNTDOWN or state == State.PAUSED:
 			_on_pause()
